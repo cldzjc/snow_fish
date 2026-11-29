@@ -5,11 +5,13 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../services/entity_service.dart';
+import '../services/moderation_service.dart';
 import '../utils/time_utils.dart';
 import '../widgets/app/app_icons.dart';
 import '../widgets/app/app_state_views.dart';
 import 'login_page.dart';
 import 'post_detail_page.dart';
+import 'profile_page.dart';
 import '../utils/error_text.dart';
 
 /// 底部导航红点监听的未读数量。
@@ -257,7 +259,7 @@ class _NotificationsPageState extends State<NotificationsPage>
             item: item,
             unread: _isUnread(item),
             onTap: () => _handleTap(item),
-            actions: _buildRequestActions(item),
+            actions: _buildRequestActions(item) ?? _buildRiskActions(item),
           );
         },
       ),
@@ -289,6 +291,102 @@ class _NotificationsPageState extends State<NotificationsPage>
         ],
       ),
     );
+  }
+
+  /// 风控告警：封禁 / 不必理会。
+  Widget? _buildRiskActions(Map<String, dynamic> item) {
+    if (item['notification_type'] != 'risk_alert') return null;
+    final actorId = item['actor_id'] as String?;
+    if (actorId == null) return null;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.sm),
+      child: Wrap(
+        spacing: AppSpace.sm,
+        children: [
+          TextButton(
+            onPressed: () => _openActorProfile(actorId),
+            child: const Text('看这个人的主页'),
+          ),
+          TextButton(
+            onPressed: () => _dismissRisk(item),
+            child: const Text('不必理会'),
+          ),
+          TextButton(
+            onPressed: () => _banFromRisk(item, actorId),
+            child: Text(
+              '封禁该用户',
+              style: TextStyle(color: context.colors.danger),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openActorProfile(String userId) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ProfilePage(userId: userId)),
+    );
+    if (mounted) await _load();
+  }
+
+  Future<void> _dismissRisk(Map<String, dynamic> item) async {
+    try {
+      await _client.rpc(
+        'dismiss_risk_alert',
+        params: {'p_notification_id': item['id']},
+      );
+      if (!mounted) return;
+      setState(() => _markedLocally.add(item['id'] as String));
+      final next = notificationUnreadCount.value - 1;
+      notificationUnreadCount.value = next < 0 ? 0 : next;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已忽略这条告警')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e, fallback: '操作失败'))),
+      );
+    }
+  }
+
+  Future<void> _banFromRisk(Map<String, dynamic> item, String userId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('封禁这个账号？'),
+        content: const Text('封禁后对方无法发布内容、评论和参与活动，已有内容会被隐藏。解封可恢复。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('封禁'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final hidden = await ModerationService().suspendUser(
+        userId: userId,
+        reason: '疑似刷屏（来自风控告警）',
+      );
+      await _dismissRisk(item);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已封禁，隐藏了 $hidden 条内容')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e, fallback: '封禁失败'))),
+      );
+    }
   }
 }
 

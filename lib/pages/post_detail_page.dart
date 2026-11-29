@@ -65,6 +65,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
   bool _joined = false;
   bool _activityBusy = false;
   int _participantCount = 0;
+  List<Map<String, dynamic>> _members = <Map<String, dynamic>>[];
 
   /// 当前用户对这个活动的申请记录（id + status）。
   Map<String, dynamic>? _myRequest;
@@ -136,14 +137,37 @@ class _PostDetailPageState extends State<PostDetailPage> {
         if (row['user_id'] == uid) joined = true;
       }
       final request = await _entityService.myActivityRequest(widget.postId);
+      final members = await _loadMembers();
       if (!mounted) return;
       setState(() {
         _participantCount = count;
         _joined = joined;
         _myRequest = request;
+        _members = members;
       });
     } catch (e) {
       debugPrint('加载报名状态失败: $e');
+    }
+  }
+
+  /// 活动成员（含手机号可见性由数据库判定）。
+  ///
+  /// 发起者能看到所有已同意参与者的号码，参与者只能看到发起者的号码，
+  /// 未加入时服务端直接返回空列表。
+  Future<List<Map<String, dynamic>>> _loadMembers() async {
+    if (Supabase.instance.client.auth.currentUser == null) {
+      return <Map<String, dynamic>>[];
+    }
+    try {
+      final rows = await Supabase.instance.client.rpc(
+        'activity_member_contacts',
+        params: {'p_entity_id': widget.postId},
+      );
+      if (rows is! List) return <Map<String, dynamic>>[];
+      return rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+    } catch (e) {
+      debugPrint('加载活动成员失败: $e');
+      return <Map<String, dynamic>>[];
     }
   }
 
@@ -836,6 +860,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
             const SizedBox(height: AppSpace.md),
             _InfoRow(label: '我的申请', value: '对方婉拒了，可以再申请一次'),
           ],
+          if (_members.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.lg),
+            Divider(height: 1, color: colors.line),
+            const SizedBox(height: AppSpace.md),
+            _buildMemberList(),
+          ],
           const SizedBox(height: AppSpace.xl),
           AppButton(
             label: actionLabel,
@@ -869,8 +899,65 @@ class _PostDetailPageState extends State<PostDetailPage> {
     );
   }
 
-  String _prettyDate(String raw) {
-    final parsed = DateTime.tryParse(raw);
+  /// 成员头像 + 昵称 + 可见的手机号。点头像进主页。
+  Widget _buildMemberList() {
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('参与者', style: AppText.meta.copyWith(color: colors.muted)),
+        const SizedBox(height: AppSpace.sm),
+        for (final member in _members)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      ProfilePage(userId: member['user_id'] as String),
+                ),
+              ),
+              child: Row(
+                children: [
+                  AppAvatar(
+                    url: member['avatar_url'] as String?,
+                    size: 32,
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Flexible(
+                    child: Text(
+                      (member['nickname'] as String?)?.trim().isNotEmpty == true
+                          ? member['nickname'] as String
+                          : '雪友',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.bodySmall.copyWith(color: colors.ink),
+                    ),
+                  ),
+                  if (member['is_organiser'] == true) ...[
+                    const SizedBox(width: AppSpace.xs),
+                    Text(
+                      '发起者',
+                      style: AppText.caption.copyWith(color: colors.muted),
+                    ),
+                  ],
+                  const Spacer(),
+                  if ((member['phone'] as String?)?.isNotEmpty == true)
+                    SelectableText(
+                      member['phone'] as String,
+                      style: AppText.caption.copyWith(color: colors.muted),
+                    ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _prettyDate(String raw) {    final parsed = DateTime.tryParse(raw);
     if (parsed == null) return raw;
     final local = parsed.toLocal();
     String two(int value) => value.toString().padLeft(2, '0');
