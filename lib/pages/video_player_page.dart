@@ -104,7 +104,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '可能是网络或编码格式问题，可以换一个网络再试。',
+                      '可能是网络或编码格式问题。iPhone 拍摄的 HEVC（.mov）视频在部分浏览器里无法播放，'
+                      '可以先在相册里转成 MP4 再上传。',
                       textAlign: TextAlign.center,
                       style: AppText.bodySmall.copyWith(color: Colors.white70),
                     ),

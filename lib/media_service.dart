@@ -23,6 +23,12 @@ class UnsupportedVideoException implements Exception {
   String toString() => message;
 }
 
+/// 视频上传上限。
+///
+/// 视频不做压缩，是原文件直传 OSS，所以必须在客户端先挡住过大的文件，
+/// 否则移动网络下会挂几分钟然后失败。100MB 对滑雪社区的短视频够用。
+const int maxVideoBytes = 100 * 1024 * 1024;
+
 /// 媒体服务类
 /// 统一处理：选择 -> 压缩 -> 上传 -> 入库
 class MediaService {
@@ -74,6 +80,13 @@ class MediaService {
       // 返回警告信息，让调用方处理
       print('⚠️ 检测到 WeChat/抖音 视频：${file.name}');
       throw UnsupportedVideoException('暂不支持微信/抖音拍摄的视频上传哦，麻烦上传系统相机视频或转码为H.264');
+    }
+
+    if (isVideo && file.size > maxVideoBytes) {
+      final mb = (file.size / 1024 / 1024).toStringAsFixed(0);
+      throw UnsupportedVideoException(
+        '视频 ${mb}MB 太大了，请控制在 100MB 以内（可以先用手机自带相册裁剪一下）。',
+      );
     }
 
     return _uploadFileToEntity(
