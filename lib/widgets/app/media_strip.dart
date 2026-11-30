@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:video_player/video_player.dart';
 
 import '../../models/media_model.dart';
@@ -20,6 +21,26 @@ final ValueNotifier<String?> activeFeedVideo = ValueNotifier<String?>(null);
 /// 多图混排的卡片不自动播，避免一屏里同时初始化好几个播放器。
 bool shouldAutoplay(List<MediaModel> media) =>
     media.length == 1 && media.first.mediaType == 'video';
+
+/// 超过这个体积不在信息流里自动播。
+///
+/// 视频不做转码（OSS 只支持截帧、不支持 convert），所以原文件多大就是多大。
+/// 实测一条 73MB / 2 分 15 秒 / 1440p 的片子，在信息流里自动播基本一直在缓冲，
+/// 观感比不播更差。这类视频只显示封面，点开再播。
+const int _autoplayMaxBytes = 25 * 1024 * 1024;
+
+Future<int?> _remoteSize(String url) async {
+  try {
+    final response = await http.head(Uri.parse(url)).timeout(
+      const Duration(seconds: 6),
+    );
+    final raw = response.headers['content-length'];
+    return raw == null ? null : int.tryParse(raw);
+  } catch (_) {
+    // 拿不到大小就不拦，按小视频处理。
+    return null;
+  }
+}
 
 /// 静音自动播放的视频预览，点击进入全屏播放页。
 class AutoplayVideoPreview extends StatefulWidget {
@@ -92,6 +113,14 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
   }
 
   Future<void> _init() async {
+    // 太大的视频不自动播：下载一集要几十兆，滚动时会一直转圈。
+    final size = await _remoteSize(widget.media.url);
+    if (!mounted) return;
+    if (size != null && size > _autoplayMaxBytes) {
+      if (_active) activeFeedVideo.value = null;
+      return;
+    }
+
     final controller = VideoPlayerController.networkUrl(
       Uri.parse(widget.media.url),
     );

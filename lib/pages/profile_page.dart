@@ -184,7 +184,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 context,
                 MaterialPageRoute(builder: (_) => const SettingsPage()),
               ),
-              icon: const Icon(AppIcons.gear),
+              icon: const Icon(AppIcons.settingsGear),
             ),
           if (_client.auth.currentUser != null && _isOwn)
             IconButton(

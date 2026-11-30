@@ -15,7 +15,7 @@ class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
   /// 反馈与申诉用的邮箱，改这里就能全站生效。
-  static const String contactEmail = 'hello@skneo.club';
+  static const String contactEmail = '2563636443@qq.com';
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -131,16 +131,14 @@ class _SettingsPageState extends State<SettingsPage> {
             label: '版本',
             value: 'v$appVersion',
           ),
-          _note(appVersionNote),
           _Row(label: '用户协议', onTap: () => _openLegal(LegalDocument.terms)),
           _Row(label: '隐私政策', onTap: () => _openLegal(LegalDocument.privacy)),
 
           _sectionLabel('支持'),
           _Row(
-            label: '联系我们',
+            label: '联系我',
             onTap: () => _showContact(context),
           ),
-          _note('举报、申诉、注销账号，都可以发邮件到这里。'),
 
           if (signedIn) ...[
             const SizedBox(height: AppSpace.xl),
@@ -165,7 +163,7 @@ class _SettingsPageState extends State<SettingsPage> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('联系我们'),
+        title: const Text('联系我'),
         content: SelectableText(
           SettingsPage.contactEmail,
           style: AppText.body.copyWith(color: colors.ink),

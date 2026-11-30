@@ -16,6 +16,7 @@ import '../widgets/app/app_state_views.dart';
 import '../widgets/app/app_tabs.dart';
 import '../utils/error_text.dart';
 import '../utils/media_url.dart';
+import 'video_player_page.dart';
 
 class AdminCenterPage extends StatefulWidget {
   const AdminCenterPage({super.key});
@@ -512,26 +513,8 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
                       itemCount: urls.length,
                       separatorBuilder: (_, __) =>
                           const SizedBox(width: AppSpace.sm),
-                      itemBuilder: (context, i) => ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                        child: Image.network(
-                          mediaThumb(urls[i], width: 168, crop: false),
-                          width: 84,
-                          height: 84,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            width: 84,
-                            height: 84,
-                            color: colors.soft,
-                            alignment: Alignment.center,
-                            child: Icon(
-                              AppIcons.video,
-                              color: colors.muted,
-                              size: 22,
-                            ),
-                          ),
-                        ),
-                      ),
+                      itemBuilder: (context, i) =>
+                          _PendingMediaThumb(url: urls[i]),
                     ),
                   ),
                 ],
@@ -824,6 +807,74 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
             ],
           const SizedBox(height: AppSpace.xxxl),
         ],
+      ),
+    );
+  }
+}
+
+class _PendingMediaThumb extends StatelessWidget {
+  const _PendingMediaThumb({required this.url});
+  final String url;
+
+  bool get _isVideo {
+    final lower = url.toLowerCase();
+    return lower.contains('.mp4') || lower.contains('.mov');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    // 视频没有缩略图可用，用 OSS 截帧当封面；点开才能真正播。
+    final previewUrl = _isVideo
+        ? videoPoster(url, width: 400)
+        : mediaThumb(url, width: 168, crop: false);
+
+    return GestureDetector(
+      onTap: _isVideo
+          ? () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => VideoPlayerPage(url: url)),
+            )
+          : null,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              previewUrl,
+              width: 84,
+              height: 84,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                width: 84,
+                height: 84,
+                color: colors.soft,
+                alignment: Alignment.center,
+                child: Icon(
+                  _isVideo ? AppIcons.video : AppIcons.image,
+                  color: colors.muted,
+                  size: 22,
+                ),
+              ),
+            ),
+            if (_isVideo)
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    AppIcons.play,
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

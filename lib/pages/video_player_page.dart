@@ -80,10 +80,19 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         foregroundColor: Colors.white,
         titleTextStyle: AppText.pageTitle.copyWith(color: Colors.white),
         title: const Text('播放视频'),
-        leading: IconButton(
-          tooltip: '关闭',
-          icon: const Icon(AppIcons.close),
-          onPressed: () => Navigator.pop(context),
+        leading: Padding(
+          padding: const EdgeInsets.all(6),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+            ),
+            child: IconButton(
+              tooltip: '关闭',
+              icon: const Icon(AppIcons.close),
+              onPressed: () => Navigator.pop(context),
+            ),
+          ),
         ),
       ),
       body: Center(

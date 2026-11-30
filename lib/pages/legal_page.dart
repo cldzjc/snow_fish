@@ -40,11 +40,6 @@ class LegalPage extends StatelessWidget {
           AppSpace.huge,
         ),
         children: [
-          Text(
-            '最近更新：$updatedAt',
-            style: AppText.caption.copyWith(color: colors.muted),
-          ),
-          const SizedBox(height: AppSpace.xl),
           for (final (heading, body) in _sections) ...[
             Text(
               heading,

@@ -49,6 +49,7 @@ class AppIcons {
   static const IconData logout = Icons.logout_rounded;
   static const IconData shield = Icons.shield_outlined;
   static const IconData settings = Icons.tune_rounded;
+static const IconData settingsGear = Icons.settings_outlined;
   static const IconData info = Icons.info_outline_rounded;
   static const IconData calendar = Icons.event_outlined;
   static const IconData place = Icons.place_outlined;
