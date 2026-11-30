@@ -1,22 +1,23 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
-import 'package:path/path.dart' as p;
 
-Future<File?> cropImageWithUi(
+/// 打开裁剪界面，返回裁好的 JPEG 字节。
+///
+/// 传字节而不是文件路径：Web 上根本没有可读的本地文件（FilePicker 只给 blob URL），
+/// 原来用 `File(path).readAsBytes()` 在浏览器里会直接抛 UnsupportedError。
+Future<Uint8List?> cropImageWithUi(
   BuildContext context,
-  String imagePath, {
+  Uint8List bytes, {
   double aspectRatio = 16 / 9,
   String title = '裁剪背景图',
 }) async {
-  final bytes = await File(imagePath).readAsBytes();
   final decoded = img.decodeImage(bytes);
   if (decoded == null) return null;
 
-  return Navigator.push<File?>(
+  return Navigator.push<Uint8List?>(
     context,
     MaterialPageRoute(
       builder: (_) => _CustomCropperPage(
@@ -138,7 +139,7 @@ class _CustomCropperPageState extends State<_CustomCropperPage> {
                 child: SafeArea(
                   child: ElevatedButton(
                     onPressed: () async {
-                      final cropped = await _cropToFile(context);
+                      final cropped = await _cropToBytes(context);
                       if (!context.mounted) return;
                       Navigator.pop(context, cropped);
                     },
@@ -250,7 +251,7 @@ class _CustomCropperPageState extends State<_CustomCropperPage> {
     return Size(displayWidth, displayHeight);
   }
 
-  Future<File?> _cropToFile(BuildContext context) async {
+  Future<Uint8List?> _cropToBytes(BuildContext context) async {
     final renderBox = context.findRenderObject() as RenderBox?;
     if (renderBox == null) return null;
 
@@ -286,14 +287,8 @@ class _CustomCropperPageState extends State<_CustomCropperPage> {
       height: cropH,
     );
 
-    final outPath = p.join(
-      Directory.systemTemp.path,
-      'cover_crop_${DateTime.now().millisecondsSinceEpoch}.jpg',
-    );
-
-    final outFile = File(outPath);
-    await outFile.writeAsBytes(img.encodeJpg(cropped, quality: 92));
-    return outFile;
+    final outBytes = img.encodeJpg(cropped, quality: 92);
+    return Uint8List.fromList(outBytes);
   }
 }
 

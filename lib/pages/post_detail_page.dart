@@ -7,6 +7,8 @@ import '../services/contact_service.dart';
 import '../services/entity_service.dart';
 import '../services/comment_service.dart';
 import '../services/moderation_service.dart';
+import '../services/post_cache.dart';
+import '../services/profile_cache.dart';
 import '../services/share_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -81,6 +83,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
   @override
   void initState() {
     super.initState();
+    // 列表里已经取过数据，先用缓存渲染，避免每次点开都闪一屏骨架。
+    final cached = PostCache.get(widget.postId);
+    if (cached != null) {
+      _post = cached;
+      _authorProfile = ProfileCache.get(cached.userId);
+      _loadingPost = false;
+    }
     _loadPost();
     _loadComments();
   }
@@ -100,6 +109,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
         _authorProfile = profile;
         _loadingPost = false;
       });
+      PostCache.put(post);
       if (post.entityType.startsWith('activity_')) {
         await _loadActivityState();
       }
@@ -110,6 +120,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   Future<Map<String, dynamic>> _getAuthorProfile(String userId) async {
+    final cached = ProfileCache.get(userId);
+    if (cached != null) return cached;
     try {
       final row = await Supabase.instance.client
           .from('user_profiles')
@@ -300,6 +312,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     setState(() => _deleting = true);
     try {
       await _entityService.deleteEntity(widget.postId);
+      PostCache.invalidate(widget.postId);
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,

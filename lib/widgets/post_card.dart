@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/base_entity.dart';
 import '../models/media_model.dart';
 import '../services/circle_repository.dart';
+import '../services/post_cache.dart';
 import '../services/share_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -151,6 +152,8 @@ class PostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 列表里已经有完整数据，顺手存一份给详情页做秒开用。
+    PostCache.put(post);
     final colors = context.colors;
     final name = authorName?.trim();
     final displayName = (name == null || name.isEmpty) ? null : name;

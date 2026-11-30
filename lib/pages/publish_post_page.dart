@@ -13,6 +13,7 @@ import '../services/entity_service.dart';
 import '../services/circle_repository.dart';
 import '../services/moderation_service.dart';
 import '../services/my_profile_store.dart';
+import '../services/post_cache.dart';
 import '../services/publish_draft_store.dart';
 import '../services/upload_queue.dart';
 import '../theme/app_colors.dart';
@@ -346,6 +347,7 @@ class _PublishPostPageState extends State<PublishPostPage> {
               content: _contentController.text.trim(),
               extraData: extraData,
             );
+      PostCache.invalidate(post.id);
 
       if (_picked.isNotEmpty) {
         final userId = Supabase.instance.client.auth.currentUser!.id;

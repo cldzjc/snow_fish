@@ -18,17 +18,39 @@ import '../widgets/app/app_button.dart';
 import '../widgets/app/app_field.dart';
 import '../widgets/app/geo_picker_sheet.dart';
 
-// Top-level function for compute to compress images in a background isolate
+// Top-level function for compute to compress images in a background isolate.
+// 优先用内存字节（Web 端没有可读路径）。
 Uint8List _compressImageIsolate(Map<String, dynamic> args) {
-  final String path = args['path'] as String;
+  final String? path = args['path'] as String?;
+  final Uint8List? sourceBytes = args['bytes'] as Uint8List?;
   final int quality = args['quality'] as int;
   final int maxWidth = args['maxWidth'] as int;
 
-  final bytes = File(path).readAsBytesSync();
+  final bytes = sourceBytes ?? File(path!).readAsBytesSync();
   final image = img.decodeImage(bytes);
   if (image == null) return bytes;
   final resized = img.copyResize(image, width: maxWidth);
   return Uint8List.fromList(img.encodeJpg(resized, quality: quality));
+}
+
+/// 有字节就按字节压缩，只有路径（移动端）才回退到读文件。
+Future<Uint8List> _compressPickedImage(
+  PlatformFile file, {
+  required int maxWidth,
+}) async {
+  final bytes = file.bytes;
+  if (bytes != null) {
+    return compute(_compressImageIsolate, {
+      'bytes': bytes,
+      'quality': 80,
+      'maxWidth': maxWidth,
+    });
+  }
+  return compute(_compressImageIsolate, {
+    'path': file.path,
+    'quality': 80,
+    'maxWidth': maxWidth,
+  });
 }
 
 /// EditProfilePage
@@ -103,7 +125,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   Future<void> _pickAvatar() async {
-    final result = await FilePicker.platform.pickFiles(type: FileType.image);
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
     if (result != null && result.files.isNotEmpty) {
       setState(() => _pickedAvatar = result.files.first);
     }
@@ -113,32 +138,47 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (_isCroppingCover) return;
     _isCroppingCover = true;
     try {
-      final result = await FilePicker.platform.pickFiles(type: FileType.image);
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        withData: true,
+      );
       if (result != null && result.files.isNotEmpty) {
         final pickedFile = result.files.first;
+        final source = await _readBytes(pickedFile);
+        if (source == null || !mounted) return;
 
         // 裁剪背景图为 16:9 比例
-        final croppedFile = await cropImageWithUi(
+        final croppedBytes = await cropImageWithUi(
           context,
-          pickedFile.path!,
+          source,
           aspectRatio: 16 / 9,
           title: '裁剪背景图',
         );
 
-        if (croppedFile != null) {
-          // 将裁剪后的文件转换为 PlatformFile
-          final croppedBytes = await croppedFile.readAsBytes();
-          final croppedPlatformFile = PlatformFile(
-            name: pickedFile.name,
-            size: croppedBytes.length,
-            bytes: croppedBytes,
-            path: croppedFile.path,
+        if (croppedBytes != null && mounted) {
+          setState(
+            () => _pickedCover = PlatformFile(
+              name: pickedFile.name,
+              size: croppedBytes.length,
+              bytes: croppedBytes,
+            ),
           );
-          setState(() => _pickedCover = croppedPlatformFile);
         }
       }
     } finally {
       _isCroppingCover = false;
+    }
+  }
+
+  /// Web 下没有可读路径，只能用内存里的字节；移动端才回退到读文件。
+  Future<Uint8List?> _readBytes(PlatformFile file) async {
+    if (file.bytes != null) return file.bytes;
+    final path = file.path;
+    if (path == null) return null;
+    try {
+      return await File(path).readAsBytes();
+    } catch (_) {
+      return null;
     }
   }
 
@@ -254,9 +294,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   // Read bytes from PlatformFile; prefer in-memory bytes, fallback to reading from path
   Future<Uint8List> _readFileBytes(PlatformFile file) async {
-    if (file.bytes != null) return file.bytes!;
-    if (file.path != null) return await File(file.path!).readAsBytes();
-    throw Exception('File bytes unavailable for ${file.name}');
+    final bytes = await _readBytes(file);
+    if (bytes == null) {
+      throw Exception('无法读取文件内容（${file.name}），请重新选择');
+    }
+    return bytes;
   }
 
   Future<void> _save() async {
@@ -303,13 +345,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
         debugPrint('   objectKey: ${info['objectKey']}');
 
         Uint8List bytes;
-        if (_isImageFile(_pickedAvatar!) && _pickedAvatar!.path != null) {
-          // compress avatar to small width (e.g., 400px) in background isolate
-          bytes = await compute(_compressImageIsolate, {
-            'path': _pickedAvatar!.path!,
-            'quality': 80,
-            'maxWidth': 400,
-          });
+        if (_isImageFile(_pickedAvatar!)) {
+          // compress avatar to small width (e.g., 400px)
+          bytes = await _compressPickedImage(_pickedAvatar!, maxWidth: 400);
         } else {
           bytes = await _readFileBytes(_pickedAvatar!);
         }
@@ -336,13 +374,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
           throw Exception('获取公开地址失败（cover publicUrl 为空）');
         }
         Uint8List bytes;
-        if (_isImageFile(_pickedCover!) && _pickedCover!.path != null) {
-          // compress cover to larger width (e.g., 1080px) in background isolate
-          bytes = await compute(_compressImageIsolate, {
-            'path': _pickedCover!.path!,
-            'quality': 80,
-            'maxWidth': 1080,
-          });
+        if (_isImageFile(_pickedCover!)) {
+          // compress cover to larger width (e.g., 1080px)
+          bytes = await _compressPickedImage(_pickedCover!, maxWidth: 1080);
         } else {
           bytes = await _readFileBytes(_pickedCover!);
         }
