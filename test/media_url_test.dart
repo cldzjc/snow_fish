@@ -49,6 +49,21 @@ void main() {
     });
   });
 
+  group('kMediaHost', () {
+    test('自定义媒体域名同样走 OSS 处理', () {
+      final url = mediaThumb(
+        'https://$kMediaHost/snowfish/u1/files/a.jpg',
+        width: 200,
+        height: 200,
+      );
+      expect(url, contains('x-oss-process=image/resize,m_fill,w_200,h_200'));
+      expect(url, contains('format,jpg'));
+
+      final poster = videoPoster('https://$kMediaHost/snowfish/u1/files/a.mp4');
+      expect(poster, contains('x-oss-process=video/snapshot'));
+    });
+  });
+
   group('shortRegionLabel', () {
     test('只保留区县与去掉后缀的雪场名', () {
       expect(shortRegionLabel(region: '河北·张家口·崇礼区', resort: '富龙滑雪场'), '崇礼区·富龙');

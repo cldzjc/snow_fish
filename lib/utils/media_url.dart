@@ -16,8 +16,15 @@ const Set<String> _ossImageExtensions = <String>{
   '.heif',
 };
 
+/// 媒体自定义域名：绑定到 OSS Bucket，用来绕开默认域名的强制下载与 CORS 限制。
+///
+/// OSS 默认域名（含传输加速域名）对 HEAD / Range 请求不返回 CORS 头，
+/// 还会带 `Content-Disposition: attachment`（安全策略 0048-00000113）。
+const String kMediaHost = 'media.skneo.club';
+
 bool _isOssUrl(String url) {
   final host = Uri.tryParse(url)?.host ?? '';
+  if (host == kMediaHost || host.endsWith('.$kMediaHost')) return true;
   return host.contains('aliyuncs.com') || host.contains('myqcloud.com');
 }
 

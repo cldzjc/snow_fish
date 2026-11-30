@@ -69,9 +69,14 @@ serve(async (req) => {
     if (!objectKey && typeof item.url === "string") {
       try {
         const parsed = new URL(item.url);
-        const expectedHost = `${bucket}.${region}.aliyuncs.com`;
+        const customBase = (Deno.env.get("MEDIA_PUBLIC_BASE") ?? "").replace(/\/+$/, "");
+        const customHost = customBase ? new URL(customBase).host : null;
+        const expectedHosts = new Set(
+          [`${bucket}.${region}.aliyuncs.com`, "media.skneo.club", customHost]
+            .filter((host): host is string => Boolean(host)),
+        );
         const candidate = decodeURIComponent(parsed.pathname.replace(/^\/+/, ""));
-        if (parsed.host === expectedHost &&
+        if (expectedHosts.has(parsed.host) &&
             isSafeObjectKey(candidate, item.user_id)) {
           objectKey = candidate;
         }

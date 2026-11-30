@@ -223,7 +223,22 @@ function decide(labels: string[], riskLevel: string | undefined): Verdict {
 /// 加速没开通时这里会返回 400，落到「转人工」，不会误放行。
 function toAccelerateHost(url: string): string {
   if (Deno.env.get("GREEN_IMAGE_NO_ACCELERATE") === "1") return url;
-  return url.replace(
+  // 自定义媒体域名解析到的还是同一个 Bucket，先换回该 Bucket 的加速域名。
+  const customBase = (Deno.env.get("MEDIA_PUBLIC_BASE") ?? "").replace(/\/+$/, "");
+  const bucket = Deno.env.get("OSS_BUCKET") ?? "snow-fish-media";
+  let mapped = url;
+  if (customBase && mapped.startsWith(`${customBase}/`)) {
+    mapped = mapped.replace(
+      customBase,
+      `https://${bucket}.oss-accelerate.aliyuncs.com`,
+    );
+  } else {
+    mapped = mapped.replace(
+      /^https?:\/\/media\.skneo\.club\//i,
+      `https://${bucket}.oss-accelerate.aliyuncs.com/`,
+    );
+  }
+  return mapped.replace(
     /^https?:\/\/([a-z0-9-]+)\.oss-[a-z0-9-]+\.aliyuncs\.com\//i,
     "https://$1.oss-accelerate.aliyuncs.com/",
   );
