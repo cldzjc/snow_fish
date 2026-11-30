@@ -22,6 +22,15 @@ class MediaModel extends Equatable {
   });
 
   /// 从 JSON 创建 MediaModel
+  /// 上传时记下的文件体积（字节）。老数据没有这个字段，返回 null。
+  int? get sizeBytes {
+    final raw = metadata?['size_bytes'];
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    if (raw is String) return int.tryParse(raw);
+    return null;
+  }
+
   factory MediaModel.fromJson(Map<String, dynamic> json) {
     return MediaModel(
       id: json['id'] ?? '',

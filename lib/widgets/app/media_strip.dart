@@ -114,7 +114,8 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
 
   Future<void> _init() async {
     // 太大的视频不自动播：下载一集要几十兆，滚动时会一直转圈。
-    final size = await _remoteSize(widget.media.url);
+    // 优先用上传时记在 media.metadata 里的体积，省掉一次网络请求。
+    final size = widget.media.sizeBytes ?? await _remoteSize(widget.media.url);
     if (!mounted) return;
     if (size != null && size > _autoplayMaxBytes) {
       if (_active) activeFeedVideo.value = null;

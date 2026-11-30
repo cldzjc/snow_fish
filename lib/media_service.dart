@@ -192,6 +192,12 @@ class MediaService {
       'media_type': mediaType,
       'object_key': uploadInfo['objectKey'],
       'sort_order': 0,
+      // 体积记在库里：信息流判断「能不能自动播」就不用再发一次 HEAD，
+      // 而 OSS 默认域名对 HEAD/Range 不发 CORS 头，那边根本问不出来。
+      'metadata': {
+        'size_bytes': bytes.length,
+        'content_type': effectiveMime,
+      },
       'created_at': DateTime.now().toUtc().toIso8601String(),
     };
 
