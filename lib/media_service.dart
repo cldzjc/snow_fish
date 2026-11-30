@@ -89,6 +89,17 @@ class MediaService {
       );
     }
 
+    // iPhone 默认用 HEVC 编码拍视频，容器是 .mov。浏览器基本都解不了 HEVC，
+    // 与其让它传上去谁都播不出来，不如在选完文件时就说明白。
+    if (isVideo &&
+        (mimeType == 'video/quicktime' ||
+            fileName.endsWith('.mov'))) {
+      throw UnsupportedVideoException(
+        '这段视频是 .MOV 格式（iPhone 默认），浏览器里大多无法播放。'
+        '请在相册里「编辑 → 存储为新剪辑」或用其他 App 导出成 MP4 再上传。',
+      );
+    }
+
     return _uploadFileToEntity(
       file: file,
       userId: userId,

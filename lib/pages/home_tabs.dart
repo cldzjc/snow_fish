@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../services/upload_queue.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../widgets/app/app_bottom_nav.dart';
 import '../widgets/app/immersive.dart';
 import 'activity_list_widget.dart';
@@ -113,23 +116,68 @@ class _HomeTabsState extends State<HomeTabs> {
       // 底部导航浮在内容之上，收起时不会留下白色占位。
       extendBody: true,
       body: IndexedStack(index: _stackIndex, children: pages),
-      bottomNavigationBar: ImmersiveHide(
-        hideOffset: const Offset(0, 96),
-        child: ValueListenableBuilder<int>(
-          valueListenable: notificationUnreadCount,
-          builder: (context, unread, _) => SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.xs),
-              child: AppBottomNav(
-                selected: _navSlots[_stackIndex],
-                onSelect: _onSelect,
-                unread: unread,
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const _UploadBanner(),
+          ImmersiveHide(
+            hideOffset: const Offset(0, 96),
+            child: ValueListenableBuilder<int>(
+              valueListenable: notificationUnreadCount,
+              builder: (context, unread, _) => SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.xs),
+                  child: AppBottomNav(
+                    selected: _navSlots[_stackIndex],
+                    onSelect: _onSelect,
+                    unread: unread,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
+    );
+  }
+}
+
+/// 后台媒体上传进度条。发布页已经退出，这里负责让用户知道还没传完。
+class _UploadBanner extends StatelessWidget {
+  const _UploadBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return ValueListenableBuilder<int>(
+      valueListenable: UploadQueue.pending,
+      builder: (context, count, _) {
+        if (count <= 0) return const SizedBox.shrink();
+        return Container(
+          width: double.infinity,
+          color: colors.soft,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.lg,
+            vertical: AppSpace.sm,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Text(
+                '还有 $count 个媒体在上传，请不要关闭页面',
+                style: AppText.caption.copyWith(color: colors.muted),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

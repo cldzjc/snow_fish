@@ -183,6 +183,17 @@ function toVerdict(riskLevel: string | undefined): Verdict {
   return "pass";
 }
 
+/// 阿里云内容安全在国内，拉不到香港 OSS 的区域域名（实测返回 download error）。
+/// 改用传输加速域名：同一对象、同一个 bucket，只是走加速链路。
+/// 加速没开通时这里会返回 400，落到「转人工」，不会误放行。
+function toAccelerateHost(url: string): string {
+  if (Deno.env.get("GREEN_IMAGE_NO_ACCELERATE") === "1") return url;
+  return url.replace(
+    /^https?:\/\/([a-z0-9-]+)\.oss-[a-z0-9-]+\.aliyuncs\.com\//i,
+    "https://$1.oss-accelerate.aliyuncs.com/",
+  );
+}
+
 function worst(verdicts: Verdict[]): Verdict {
   if (verdicts.includes("block")) return "block";
   if (verdicts.includes("review")) return "review";
@@ -212,7 +223,7 @@ async function moderateImage(
 ): Promise<{ verdict: Verdict; label?: string; error?: string }> {
   const result = await callGreen("ImageModeration", {
     Service: IMAGE_SERVICE,
-    ServiceParameters: { imageUrl: url },
+    ServiceParameters: { imageUrl: toAccelerateHost(url) },
   });
   if (!result.ok) return { verdict: "review", error: result.error };
   const data = result.data?.Data ?? {};

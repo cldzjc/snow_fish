@@ -84,7 +84,7 @@ class EntityService {
           .eq('entity_type', 'post')
           .eq('moderation_status', 'visible')
           .isFilter('circle_id', null)
-          .order('created_at', ascending: false)
+          .order('published_at', ascending: false)
           .range(offset, offset + limit - 1);
     } catch (error) {
       debugPrint('sk社区查询（含圈子过滤）失败，回退基础查询: $error');
@@ -93,7 +93,7 @@ class EntityService {
           .select('*, media(*)')
           .eq('entity_type', 'post')
           .eq('moderation_status', 'visible')
-          .order('created_at', ascending: false)
+          .order('published_at', ascending: false)
           .range(offset, offset + limit - 1);
     }
   }
@@ -139,7 +139,7 @@ class EntityService {
         .eq('entity_type', 'post')
         .eq('moderation_status', 'visible')
         .inFilter('circle_id', circleIds)
-        .order('created_at', ascending: false)
+        .order('published_at', ascending: false)
         .range(offset, offset + limit - 1);
     return (rows as List)
         .map((item) => BaseEntity.fromJson(item as Map<String, dynamic>))
@@ -404,6 +404,7 @@ class EntityService {
     String? content,
     Map<String, dynamic>? extraData,
     String? circleId,
+    String? moderationStatus,
   }) async {
     try {
       final currentUser = _client.auth.currentUser;
@@ -421,6 +422,7 @@ class EntityService {
         'created_at': now,
         'updated_at': now,
         if (circleId != null && circleId.isNotEmpty) 'circle_id': circleId,
+        if (moderationStatus != null) 'moderation_status': moderationStatus,
       };
 
       final response = await _client

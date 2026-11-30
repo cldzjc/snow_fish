@@ -14,6 +14,7 @@ import '../services/circle_repository.dart';
 import '../services/moderation_service.dart';
 import '../services/my_profile_store.dart';
 import '../services/publish_draft_store.dart';
+import '../services/upload_queue.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -323,6 +324,9 @@ class _PublishPostPageState extends State<PublishPostPage> {
     setState(() => _loading = true);
     try {
       final title = _titleController.text.trim();
+      final hasVideoPicked = _picked.any(
+        (file) => (lookupMimeType(file.name) ?? '').startsWith('video'),
+      );
 
       final post = widget.initialPost == null
           ? await _entityService.createEntity(
@@ -331,6 +335,8 @@ class _PublishPostPageState extends State<PublishPostPage> {
               content: _contentController.text.trim(),
               extraData: extraData ?? const <String, dynamic>{},
               circleId: _targetCircleId,
+              // 含视频的内容一开始就是待审，避免「先公开、传完才转待审」的窗口期。
+              moderationStatus: hasVideoPicked ? 'pending' : null,
             )
           : await _entityService.updateEntity(
               entityId: widget.initialPost!.id,
@@ -341,37 +347,45 @@ class _PublishPostPageState extends State<PublishPostPage> {
 
       if (_picked.isNotEmpty) {
         final userId = Supabase.instance.client.auth.currentUser!.id;
-        try {
-          for (final file in _picked) {
-            await _mediaService.uploadMediaFile(
-              file: file,
-              userId: userId,
-              entityId: post.id,
-            );
+        if (hasVideoPicked) {
+          // 含视频的帖子在创建时就是待审，媒体传完也不用改状态，
+          // 这样不存在「先公开、传完才转待审」的窗口期。
+          UploadQueue.instance.enqueue(
+            entityId: post.id,
+            userId: userId,
+            files: _picked,
+          );
+        } else {
+          // 图片先上传完再一起判：图片审核需要真实的 OSS 地址。
+          try {
+            for (final file in _picked) {
+              await _mediaService.uploadMediaFile(
+                file: file,
+                userId: userId,
+                entityId: post.id,
+              );
+            }
+          } catch (e) {
+            if (widget.initialPost == null) {
+              await _entityService.deleteEntity(post.id);
+            }
+            if (e is UnsupportedVideoException) {
+              _toast(e.message);
+              return;
+            }
+            rethrow;
           }
-        } catch (e) {
-          if (widget.initialPost == null) {
-            await _entityService.deleteEntity(post.id);
-          }
-          if (e is UnsupportedVideoException) {
-            _toast(e.message);
-            return;
-          }
-          rethrow;
         }
       }
 
       _submitted = true;
       PublishDraftStore.clear(_draftKey);
       if (!mounted) return;
-      // 含视频的内容会转人工审核，作者短时间内自己刷不到，要先说清楚。
       final hasVideo =
-          _picked.any(
-            (file) => (lookupMimeType(file.name) ?? '').startsWith('video'),
-          ) ||
+          hasVideoPicked ||
           _existingMedia.any((media) => media.mediaType == 'video');
 
-      // 交给服务端判定文字与图片；含视频时服务端会直接转人工。
+      // 含视频时媒体已经在后台排队上传了，这里不再等审核结果。
       String? reviewStatus;
       if (!hasVideo) {
         reviewStatus = await ModerationService().requestAutoReview(post.id);
@@ -383,8 +397,8 @@ class _PublishPostPageState extends State<PublishPostPage> {
       if (hasVideo) {
         messenger.showSnackBar(
           const SnackBar(
-            content: Text('含视频的内容已提交，审核通过后其他人才能看到'),
-            duration: Duration(seconds: 4),
+            content: Text('已发布，视频正在后台上传，请不要关闭页面；审核通过后其他人才能看到'),
+            duration: Duration(seconds: 6),
           ),
         );
       } else if (reviewStatus == 'hidden') {
