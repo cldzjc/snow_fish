@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../media_service.dart';
 
@@ -118,6 +119,38 @@ class ModerationService {
         .eq('account_status', 'suspended')
         .order('updated_at', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
+  }
+
+  /// 待审内容（含视频的帖子会自动进入）。
+  Future<List<Map<String, dynamic>>> loadPendingEntities() async {
+    try {
+      final rows = await _client.rpc(
+        'admin_pending_entities',
+        params: {'p_limit': 50},
+      );
+      if (rows is! List) return <Map<String, dynamic>>[];
+      return rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+    } catch (error) {
+      // 迁移没跑时不要让整个管理中心打不开。
+      debugPrint('加载待审内容失败: $error');
+      return <Map<String, dynamic>>[];
+    }
+  }
+
+  /// 通过 / 不通过待审内容，并通知作者。
+  Future<void> setEntityStatus({
+    required String entityId,
+    required bool approve,
+    String? note,
+  }) async {
+    await _client.rpc(
+      'admin_set_entity_status',
+      params: {
+        'p_entity_id': entityId,
+        'p_status': approve ? 'visible' : 'hidden',
+        'p_note': note,
+      },
+    );
   }
 
   Future<void> resolveReport({

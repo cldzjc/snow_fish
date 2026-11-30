@@ -18,6 +18,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   late final Future<void> _initFuture;
   String? _error;
 
+  /// 长按临时加速；松手后恢复。
+  bool _boosting = false;
+  static const double _boostRate = 2.0;
+
   @override
   void initState() {
     super.initState();
@@ -50,6 +54,21 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         _controller.play();
       }
     });
+  }
+
+  /// 长按开始加速（只在使用者按住时才提速，避免误触改变正常播放）。
+  Future<void> _startBoost() async {
+    if (!_controller.value.isInitialized || _boosting) return;
+    await _controller.setPlaybackSpeed(_boostRate);
+    if (!mounted) return;
+    setState(() => _boosting = true);
+  }
+
+  Future<void> _endBoost() async {
+    if (!_boosting) return;
+    await _controller.setPlaybackSpeed(1.0);
+    if (!mounted) return;
+    setState(() => _boosting = false);
   }
 
   @override
@@ -100,6 +119,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             final value = _controller.value;
             return GestureDetector(
               onTap: _togglePlay,
+              onLongPressStart: (_) => _startBoost(),
+              onLongPressEnd: (_) => _endBoost(),
+              onLongPressCancel: _endBoost,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -109,7 +131,25 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                         : value.aspectRatio,
                     child: VideoPlayer(_controller),
                   ),
-                  if (!value.isPlaying)
+                  if (_boosting)
+                    Positioned(
+                      top: 16,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '${_boostRate.toStringAsFixed(0)}x 快进中',
+                          style: AppText.caption.copyWith(color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  if (!value.isPlaying && !_boosting)
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(

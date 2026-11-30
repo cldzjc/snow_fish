@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:mime/mime.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../constants/geo.dart';
@@ -362,7 +363,22 @@ class _PublishPostPageState extends State<PublishPostPage> {
       _submitted = true;
       PublishDraftStore.clear(_draftKey);
       if (!mounted) return;
+      // 含视频的内容会转人工审核，作者短时间内自己刷不到，要先说清楚。
+      final hasVideo =
+          _picked.any(
+            (file) => (lookupMimeType(file.name) ?? '').startsWith('video'),
+          ) ||
+          _existingMedia.any((media) => media.mediaType == 'video');
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context, true);
+      if (hasVideo) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('含视频的内容已提交，审核通过后其他人才能看到'),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
     } catch (e) {
       final message = e.toString();
       if (message.contains('network:')) {

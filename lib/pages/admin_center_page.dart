@@ -15,6 +15,7 @@ import '../widgets/app/app_sheet.dart';
 import '../widgets/app/app_state_views.dart';
 import '../widgets/app/app_tabs.dart';
 import '../utils/error_text.dart';
+import '../utils/media_url.dart';
 
 class AdminCenterPage extends StatefulWidget {
   const AdminCenterPage({super.key});
@@ -34,6 +35,7 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
   int _tab = 0;
   final List<Map<String, dynamic>> _reports = <Map<String, dynamic>>[];
   final List<Map<String, dynamic>> _suspended = <Map<String, dynamic>>[];
+  final List<Map<String, dynamic>> _pending = <Map<String, dynamic>>[];
 
   @override
   void initState() {
@@ -55,6 +57,7 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
     try {
       final reports = await _service.loadOpenReports();
       final suspended = await _service.loadSuspendedUsers();
+      final pending = await _service.loadPendingEntities();
       if (!mounted) return;
       setState(() {
         _reports
@@ -63,6 +66,9 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
         _suspended
           ..clear()
           ..addAll(suspended);
+        _pending
+          ..clear()
+          ..addAll(pending);
         _loading = false;
       });
     } catch (e) {
@@ -396,16 +402,216 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
         children: [
           AppTabs(
             tabs: <String>[
-              '待处理举报 ${_reports.length}',
+              '待审 ${_pending.length}',
+              '举报 ${_reports.length}',
               '已封禁 ${_suspended.length}',
             ],
             index: _tab,
             onChanged: (value) => setState(() => _tab = value),
           ),
-          Expanded(child: _tab == 0 ? _buildBody() : _buildSuspendedBody()),
+          Expanded(
+            child: switch (_tab) {
+              0 => _buildPendingBody(),
+              1 => _buildBody(),
+              _ => _buildSuspendedBody(),
+            },
+          ),
         ],
       ),
     );
+  }
+
+  /// 待审内容：目前主要是含视频的帖子。
+  Widget _buildPendingBody() {
+    final colors = context.colors;
+    if (_loading) return const AppLoadingSkeleton(rows: 2);
+    if (_error != null) return AppStateView.error(onRetry: _load);
+    if (_pending.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: const AppStateView(
+          icon: AppIcons.check,
+          title: '没有待审内容',
+          description: '含视频的帖子会自动进到这里，等你确认后再展示。',
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        itemCount: _pending.length,
+        itemBuilder: (context, index) {
+          final item = _pending[index];
+          final title = (item['title'] as String?)?.trim() ?? '';
+          final content = (item['content'] as String?)?.trim() ?? '';
+          final nickname = (item['nickname'] as String?)?.trim() ?? '雪友';
+          final reason = (item['moderation_reason'] as String?)?.trim() ?? '';
+          final isVideo = item['has_video'] == true;
+          final urls = (item['media_urls'] as List?)?.cast<String>() ?? const [];
+          return Container(
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: colors.line)),
+            ),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.xl,
+              AppSpace.lg,
+              AppSpace.xl,
+              AppSpace.lg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title.isEmpty ? '（无标题）' : title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.title.copyWith(color: colors.ink),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.sm),
+                    if (isVideo)
+                      Text(
+                        '含视频',
+                        style: AppText.caption.copyWith(color: colors.danger),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.xs),
+                Text(
+                  '$nickname · ${reason.isEmpty ? '待审核' : reason}',
+                  style: AppText.caption.copyWith(color: colors.muted),
+                ),
+                if (content.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  Text(
+                    content,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.bodySmall.copyWith(color: colors.ink),
+                  ),
+                ],
+                if (urls.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.md),
+                  SizedBox(
+                    height: 84,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: urls.length,
+                      separatorBuilder: (_, __) =>
+                          const SizedBox(width: AppSpace.sm),
+                      itemBuilder: (context, i) => ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        child: Image.network(
+                          mediaThumb(urls[i], width: 168, crop: false),
+                          width: 84,
+                          height: 84,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            width: 84,
+                            height: 84,
+                            color: colors.soft,
+                            alignment: Alignment.center,
+                            child: Icon(
+                              AppIcons.video,
+                              color: colors.muted,
+                              size: 22,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpace.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppButton(
+                        label: '通过',
+                        dense: true,
+                        onPressed: () => _reviewPending(item, true),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.sm),
+                    Expanded(
+                      child: AppButton(
+                        label: '不通过',
+                        dense: true,
+                        variant: AppButtonVariant.outline,
+                        onPressed: () => _reviewPending(item, false),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _reviewPending(Map<String, dynamic> item, bool approve) async {
+    final entityId = item['id'] as String?;
+    if (entityId == null) return;
+    final noteController = TextEditingController(
+      text: approve ? '' : '含违规内容，已隐藏',
+    );
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(approve ? '确认通过？' : '确认不通过？'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              approve ? '通过后所有访客都能看到这条内容。' : '不通过后内容会对其他人隐藏，作者会收到通知。',
+              style: AppText.bodySmall.copyWith(color: context.colors.ink),
+            ),
+            const SizedBox(height: AppSpace.lg),
+            AppTextField(
+              controller: noteController,
+              hint: approve ? '备注（可选）' : '不通过原因（会通知作者）',
+              maxLength: 200,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(approve ? '通过' : '不通过'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await _service.setEntityStatus(
+        entityId: entityId,
+        approve: approve,
+        note: noteController.text.trim(),
+      );
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(approve ? '已通过' : '已隐藏')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e, fallback: '操作失败'))),
+      );
+    }
   }
 
   /// 解封：申诉通过后把账号与内容一起恢复。
