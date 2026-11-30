@@ -88,7 +88,8 @@ serve(async (req) => {
     if (!entity || entity.user_id !== authData.user.id || entity.entity_type !== "post") {
       return json({ error: "You cannot upload media for this content" }, 403);
     }
-    if (entity.moderation_status && entity.moderation_status !== "visible") {
+    if (entity.moderation_status && entity.moderation_status !== "visible" &&
+        entity.moderation_status !== "pending") {
       return json({ error: "This content is not available for upload" }, 409);
     }
   }

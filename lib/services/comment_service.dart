@@ -126,7 +126,7 @@ class CommentService {
     if (user == null) return [];
     final rows = await _client
         .from('comments')
-        .select('id, entity_id, content, created_at')
+        .select('id, entity_id, parent_id, content, created_at')
         .eq('user_id', user.id)
         .eq('is_deleted', false)
         .order('created_at', ascending: false)

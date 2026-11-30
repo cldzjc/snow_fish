@@ -227,7 +227,8 @@ class _ProfilePageState extends State<ProfilePage> {
         children: [
           _buildHeader(),
           if (_isOwn) _buildEntries(),
-          _buildPostSection(),
+          // 自己的主页不再重复列一遍动态，去「我的帖子」看就够了。
+          if (!_isOwn) _buildPostSection(),
           const SizedBox(height: AppSpace.xxxl),
         ],
       ),

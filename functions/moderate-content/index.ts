@@ -183,6 +183,41 @@ function toVerdict(riskLevel: string | undefined): Verdict {
   return "pass";
 }
 
+// 只拦「严重」类别：色情 / 暴力暴恐 / 政治敏感 / 违禁 / 赌博毒品。
+// 引流广告（pt_to_contact、pt_to_sites、ad_*）按产品要求放行——
+// 目前还没有私信功能，引流危害有限，先把人留住更重要。
+const SERIOUS_LABEL_HINTS = [
+  "porn",
+  "sexual",
+  "politic",
+  "violen",
+  "terror",
+  "contraband",
+  "drug",
+  "gambling",
+  "illegal",
+  "religion",
+];
+
+// 辱骂、不良场景之类：不直接封，交给人工看一眼。
+const REVIEW_LABEL_HINTS = ["abuse", "profanity", "harassment", "inappropriate"];
+
+function decide(labels: string[], riskLevel: string | undefined): Verdict {
+  const lower = labels.map((item) => (item ?? "").toLowerCase());
+  if (lower.some((label) => SERIOUS_LABEL_HINTS.some((h) => label.includes(h)))) {
+    return "block";
+  }
+  if (lower.some((label) => REVIEW_LABEL_HINTS.some((h) => label.includes(h)))) {
+    return "review";
+  }
+  // 有标签但都不在名单里（典型是引流广告）→ 放行
+  if (lower.some((label) => label && label !== "nonlabel")) {
+    return "pass";
+  }
+  // 没有可用标签时退回风险等级判断
+  return toVerdict(riskLevel);
+}
+
 /// 阿里云内容安全在国内，拉不到香港 OSS 的区域域名（实测返回 download error）。
 /// 改用传输加速域名：同一对象、同一个 bucket，只是走加速链路。
 /// 加速没开通时这里会返回 400，落到「转人工」，不会误放行。
@@ -210,11 +245,14 @@ async function moderateText(
   });
   if (!result.ok) return { verdict: "review", error: result.error };
   const data = result.data?.Data ?? {};
-  const first = Array.isArray(data.Result) ? data.Result[0] : undefined;
+  const results = Array.isArray(data.Result) ? data.Result : [];
   return {
-    verdict: toVerdict(data.RiskLevel),
-    label: first?.Label,
-    words: first?.RiskWords,
+    verdict: decide(
+      results.map((item: any) => String(item?.Label ?? "")),
+      data.RiskLevel,
+    ),
+    label: results[0]?.Label,
+    words: results[0]?.RiskWords,
   };
 }
 
@@ -227,8 +265,14 @@ async function moderateImage(
   });
   if (!result.ok) return { verdict: "review", error: result.error };
   const data = result.data?.Data ?? {};
-  const first = Array.isArray(data.Result) ? data.Result[0] : undefined;
-  return { verdict: toVerdict(data.RiskLevel), label: first?.Label };
+  const results = Array.isArray(data.Result) ? data.Result : [];
+  return {
+    verdict: decide(
+      results.map((item: any) => String(item?.Label ?? "")),
+      data.RiskLevel,
+    ),
+    label: results[0]?.Label,
+  };
 }
 
 Deno.serve(async (req) => {

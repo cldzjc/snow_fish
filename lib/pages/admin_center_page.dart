@@ -449,6 +449,9 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
           final nickname = (item['nickname'] as String?)?.trim() ?? '雪友';
           final reason = (item['moderation_reason'] as String?)?.trim() ?? '';
           final isVideo = item['has_video'] == true;
+          final mediaCount = (item['media_count'] as num?)?.toInt() ?? 0;
+          // 视频还在后台上传：这时点通过会得到一条没有媒体的帖子，必须挡住。
+          final uploading = reason == '视频上传中' && mediaCount == 0;
           final urls = (item['media_urls'] as List?)?.cast<String>() ?? const [];
           return Container(
             decoration: BoxDecoration(
@@ -474,7 +477,12 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
                       ),
                     ),
                     const SizedBox(width: AppSpace.sm),
-                    if (isVideo)
+                    if (uploading)
+                      Text(
+                        '视频上传中',
+                        style: AppText.caption.copyWith(color: colors.muted),
+                      )
+                    else if (isVideo)
                       Text(
                         '含视频',
                         style: AppText.caption.copyWith(color: colors.danger),
@@ -528,26 +536,32 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
                   ),
                 ],
                 const SizedBox(height: AppSpace.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppButton(
-                        label: '通过',
-                        dense: true,
-                        onPressed: () => _reviewPending(item, true),
+                if (uploading)
+                  Text(
+                    '视频还在后台上传，传完会自动变成可审核状态。',
+                    style: AppText.caption.copyWith(color: colors.muted),
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppButton(
+                          label: '通过',
+                          dense: true,
+                          onPressed: () => _reviewPending(item, true),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpace.sm),
-                    Expanded(
-                      child: AppButton(
-                        label: '不通过',
-                        dense: true,
-                        variant: AppButtonVariant.outline,
-                        onPressed: () => _reviewPending(item, false),
+                      const SizedBox(width: AppSpace.sm),
+                      Expanded(
+                        child: AppButton(
+                          label: '不通过',
+                          dense: true,
+                          variant: AppButtonVariant.outline,
+                          onPressed: () => _reviewPending(item, false),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
               ],
             ),
           );

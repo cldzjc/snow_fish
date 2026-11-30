@@ -336,7 +336,9 @@ class _PublishPostPageState extends State<PublishPostPage> {
               extraData: extraData ?? const <String, dynamic>{},
               circleId: _targetCircleId,
               // 含视频的内容一开始就是待审，避免「先公开、传完才转待审」的窗口期。
+              // 先标成「上传中」，等视频行落库后触发器会改成「等待人工审核」。
               moderationStatus: hasVideoPicked ? 'pending' : null,
+              moderationReason: hasVideoPicked ? '视频上传中' : null,
             )
           : await _entityService.updateEntity(
               entityId: widget.initialPost!.id,

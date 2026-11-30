@@ -405,6 +405,7 @@ class EntityService {
     Map<String, dynamic>? extraData,
     String? circleId,
     String? moderationStatus,
+    String? moderationReason,
   }) async {
     try {
       final currentUser = _client.auth.currentUser;
@@ -423,6 +424,7 @@ class EntityService {
         'updated_at': now,
         if (circleId != null && circleId.isNotEmpty) 'circle_id': circleId,
         if (moderationStatus != null) 'moderation_status': moderationStatus,
+        if (moderationReason != null) 'moderation_reason': moderationReason,
       };
 
       final response = await _client

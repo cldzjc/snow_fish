@@ -41,20 +41,57 @@ class AutoplayVideoPreview extends StatefulWidget {
 class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
   VideoPlayerController? _controller;
   bool _ready = false;
+  bool _initStarted = false;
+  ScrollPosition? _scroll;
+
+  bool get _active => activeFeedVideo.value == widget.media.url;
 
   @override
   void initState() {
     super.initState();
     activeFeedVideo.addListener(_onActiveChanged);
-    _init();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateVisibility());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final position = Scrollable.maybeOf(context)?.position;
+    if (position != _scroll) {
+      _scroll?.removeListener(_updateVisibility);
+      _scroll = position;
+      _scroll?.addListener(_updateVisibility);
+    }
+  }
+
+  /// 自己有多少比例在屏幕内。列表里同时存在多条视频时，用可见度决定谁播。
+  double _visibleRatio() {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return 0;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final height = box.size.height;
+    if (height <= 0) return 0;
+    final visible =
+        (top + height).clamp(0.0, screenHeight) - top.clamp(0.0, screenHeight);
+    return (visible / height).clamp(0.0, 1.0);
+  }
+
+  void _updateVisibility() {
+    if (!mounted) return;
+    final ratio = _visibleRatio();
+    if (ratio >= 0.5) {
+      if (!_initStarted) {
+        _initStarted = true;
+        _init();
+      }
+      if (!_active) activeFeedVideo.value = widget.media.url;
+    } else if (ratio <= 0.15 && _active) {
+      activeFeedVideo.value = null;
+    }
   }
 
   Future<void> _init() async {
-    // 同一时刻只保留一路播放器：已经有别的视频在播时先只显示封面，
-    // 等它让出位置再初始化，避免一屏里同时拉起好几个 video 元素。
-    if (activeFeedVideo.value != null) return;
-    activeFeedVideo.value = widget.media.url;
-
     final controller = VideoPlayerController.networkUrl(
       Uri.parse(widget.media.url),
     );
@@ -68,9 +105,7 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
         return;
       }
       setState(() => _ready = true);
-      if (activeFeedVideo.value == widget.media.url) {
-        await controller.play();
-      }
+      if (_active) await controller.play();
     } catch (_) {
       // 解码失败时保持封面图，用户点开可以看到详细的错误提示。
       if (mounted) setState(() => _ready = false);
@@ -79,15 +114,10 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
 
   void _onActiveChanged() {
     final controller = _controller;
-    if (controller == null) {
-      if (activeFeedVideo.value == null) _init();
-      return;
-    }
-    if (!_ready) return;
-    final isActive = activeFeedVideo.value == widget.media.url;
-    if (isActive && !controller.value.isPlaying) {
+    if (controller == null || !_ready) return;
+    if (_active && !controller.value.isPlaying) {
       controller.play();
-    } else if (!isActive && controller.value.isPlaying) {
+    } else if (!_active && controller.value.isPlaying) {
       controller.pause();
     }
   }
@@ -95,9 +125,8 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
   @override
   void dispose() {
     activeFeedVideo.removeListener(_onActiveChanged);
-    if (activeFeedVideo.value == widget.media.url) {
-      activeFeedVideo.value = null;
-    }
+    _scroll?.removeListener(_updateVisibility);
+    if (_active) activeFeedVideo.value = null;
     _controller?.dispose();
     super.dispose();
   }
