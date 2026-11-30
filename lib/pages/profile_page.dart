@@ -21,6 +21,7 @@ import '../widgets/app/region_tag.dart';
 import '../widgets/post_card_list.dart';
 import 'admin_center_page.dart';
 import 'edit_profile_page.dart';
+import 'image_gallery_page.dart';
 import 'login_page.dart';
 import 'my_content_page.dart';
 import 'my_posts_page.dart';
@@ -119,6 +120,16 @@ class _ProfilePageState extends State<ProfilePage> {
         _loading = false;
       });
     }
+  }
+
+  /// 点头像 / 背景看大图：展示原图，而不是主页里用的缩略图。
+  void _openFullImage(String url) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ImageGalleryPage(imageUrls: [url], initialIndex: 0),
+      ),
+    );
   }
 
   Future<void> _editProfile() async {
@@ -257,12 +268,15 @@ class _ProfilePageState extends State<ProfilePage> {
           height: 150,
           child: cover.isEmpty
               ? Container(color: colors.soft)
-              : CachedNetworkImage(
-                  imageUrl: mediaThumb(cover, width: 1080, crop: false),
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  placeholder: (_, __) => Container(color: colors.soft),
-                  errorWidget: (_, __, ___) => Container(color: colors.soft),
+              : GestureDetector(
+                  onTap: () => _openFullImage(cover),
+                  child: CachedNetworkImage(
+                    imageUrl: mediaThumb(cover, width: 1080, crop: false),
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    placeholder: (_, __) => Container(color: colors.soft),
+                    errorWidget: (_, __, ___) => Container(color: colors.soft),
+                  ),
                 ),
         ),
         Padding(
@@ -275,13 +289,19 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: colors.paper,
-                        shape: BoxShape.circle,
+                    GestureDetector(
+                      onTap: () {
+                        final avatar = profile?.avatarUrl?.trim() ?? '';
+                        if (avatar.isNotEmpty) _openFullImage(avatar);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: colors.paper,
+                          shape: BoxShape.circle,
+                        ),
+                        child: AppAvatar(url: profile?.avatarUrl, size: 56),
                       ),
-                      child: AppAvatar(url: profile?.avatarUrl, size: 56),
                     ),
                     const Spacer(),
                     if (_isOwn)
@@ -340,8 +360,7 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildEntries() {
-    final colors = context.colors;
+  Widget _buildEntries() {    final colors = context.colors;
     final entries = <_Entry>[
       _Entry(
         '我的帖子',

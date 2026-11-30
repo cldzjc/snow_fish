@@ -3,8 +3,7 @@
 /// 每次发布到 Cloudflare 前手动递增：
 ///   1.0.1 → 1.0.2（修 bug）→ 1.1.0（加功能）→ 2.0.0（大改）
 /// 只允许追加，不要回退已发布过的编号。
-const String appVersion = '1.6.1';
+const String appVersion = '1.6.2';
 
 /// 本次版本包含的主要变更，便于对照线上是否为预期版本。
-const String appVersionNote =
-    '待审视频可预览播放 / 大视频不在信息流自动播 / 设置与图标细节';
+const String appVersionNote = '头像与背景可点开看大图';
