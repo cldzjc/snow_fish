@@ -109,11 +109,9 @@ serve(async (req) => {
   const baseUrl = `https://${bucket}.${region}.aliyuncs.com/${objectKey}`;
   const uploadUrl = `${baseUrl}?OSSAccessKeyId=${encodeURIComponent(accessKeyId)}&Expires=${expires}&Signature=${encodeURIComponent(signature)}`;
   // 对外地址走自定义域名：OSS 默认域名对 HEAD / Range 不发 CORS 头，
-  // 还会强制下载（安全策略 0048-00000113）。绑定 media.skneo.club 后
-  // 把 MEDIA_PUBLIC_BASE 设成 https://media.skneo.club 即可切换，
-  // 没设时保持默认域名，避免域名还没生效就把新图传成死链。
+  // 还会强制下载（安全策略 0048-00000113）。自定义域名已验证无这两个问题。
   const publicBase = (Deno.env.get("MEDIA_PUBLIC_BASE") ??
-    `https://${bucket}.${region}.aliyuncs.com`).replace(/\/+$/, "");
+    "https://media.skneo.club").replace(/\/+$/, "");
   return json({
     uploadUrl,
     publicUrl: `${publicBase}/${objectKey}`,
