@@ -3,7 +3,8 @@
 /// 每次发布到 Cloudflare 前手动递增：
 ///   1.0.1 → 1.0.2（修 bug）→ 1.1.0（加功能）→ 2.0.0（大改）
 /// 只允许追加，不要回退已发布过的编号。
-const String appVersion = '1.3.1';
+const String appVersion = '1.4.0';
 
 /// 本次版本包含的主要变更，便于对照线上是否为预期版本。
-const String appVersionNote = '含视频内容转人工审核 / 管理中心待审队列 / 视频长按倍速与 100MB 上限';
+const String appVersionNote =
+    '接入阿里云内容安全（文字/图片） / 首页静音自动播放视频 / 视频封面自动截帧';

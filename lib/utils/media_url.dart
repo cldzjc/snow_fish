@@ -70,3 +70,16 @@ String avatarThumb(String? url, double size) {
   final pixels = (size * 3).round().clamp(64, 400);
   return mediaThumb(url, width: pixels, height: pixels);
 }
+
+/// 视频封面：让 OSS 直接截取一帧转成 JPEG。
+///
+/// 不依赖客户端抽帧，Web 和移动端表现一致，且这张图会被 CDN 缓存。
+/// bucket 若没开通媒体处理，这里会返回错误、界面退回灰色占位，不影响播放。
+String videoPoster(String? url, {int width = 720, int second = 1}) {
+  final raw = url?.trim() ?? '';
+  if (raw.isEmpty) return raw;
+  if (raw.contains('x-oss-process=')) return raw;
+  if (!_isOssUrl(raw)) return raw;
+  final separator = raw.contains('?') ? '&' : '?';
+  return '$raw${separator}x-oss-process=video/snapshot,t_${second * 1000},f_jpg,w_$width,m_fast';
+}

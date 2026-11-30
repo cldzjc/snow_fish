@@ -11,6 +11,7 @@ import '../models/media_model.dart';
 import '../services/contact_service.dart';
 import '../services/entity_service.dart';
 import '../services/circle_repository.dart';
+import '../services/moderation_service.dart';
 import '../services/my_profile_store.dart';
 import '../services/publish_draft_store.dart';
 import '../theme/app_colors.dart';
@@ -369,12 +370,34 @@ class _PublishPostPageState extends State<PublishPostPage> {
             (file) => (lookupMimeType(file.name) ?? '').startsWith('video'),
           ) ||
           _existingMedia.any((media) => media.mediaType == 'video');
+
+      // 交给服务端判定文字与图片；含视频时服务端会直接转人工。
+      String? reviewStatus;
+      if (!hasVideo) {
+        reviewStatus = await ModerationService().requestAutoReview(post.id);
+      }
+
+      if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context, true);
       if (hasVideo) {
         messenger.showSnackBar(
           const SnackBar(
             content: Text('含视频的内容已提交，审核通过后其他人才能看到'),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      } else if (reviewStatus == 'hidden') {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('内容未通过自动审核，已隐藏；如有误判可以在设置里联系我们'),
+            duration: Duration(seconds: 5),
+          ),
+        );
+      } else if (reviewStatus == 'pending') {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('内容已提交，通过审核后其他人才能看到'),
             duration: Duration(seconds: 4),
           ),
         );

@@ -137,6 +137,24 @@ class ModerationService {
     }
   }
 
+  /// 触发服务端自动审核，返回最终状态（visible / pending / hidden）。
+  ///
+  /// 失败时返回 null：内容会停在原来的状态，由人工兜底，不会被误放行。
+  Future<String?> requestAutoReview(String entityId) async {
+    try {
+      final response = await _client.functions.invoke(
+        'moderate-content',
+        body: {'entity_id': entityId},
+      );
+      final data = response.data;
+      if (data is Map) return data['status'] as String?;
+      return null;
+    } catch (error) {
+      debugPrint('自动审核调用失败: $error');
+      return null;
+    }
+  }
+
   /// 通过 / 不通过待审内容，并通知作者。
   Future<void> setEntityStatus({
     required String entityId,
