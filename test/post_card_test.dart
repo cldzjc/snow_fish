@@ -22,7 +22,7 @@ Widget _wrap(Widget child) => MaterialApp(
 );
 
 void main() {
-  testWidgets('帖子卡片右上角展示发布地点的区县·雪场', (tester) async {
+  testWidgets('帖子卡片的发布地点跟在作者名后面展示区县·雪场', (tester) async {
     await tester.pumpWidget(
       _wrap(
         PostCard(
@@ -34,7 +34,8 @@ void main() {
       ),
     );
 
-    expect(find.text('崇礼区·富龙'), findsOneWidget);
+    // 地点和名字、时间在同一个 Text.rich 里，需要 findRichText 才能匹配到。
+    expect(find.textContaining('崇礼区·富龙', findRichText: true), findsOneWidget);
   });
 
   testWidgets('老帖子没有发布地点时回退到作者常驻地区', (tester) async {
@@ -49,7 +50,22 @@ void main() {
       ),
     );
 
-    expect(find.text('延庆区·云顶'), findsOneWidget);
+    expect(find.textContaining('延庆区·云顶', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('不显示作者时不再展示发布地点', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        PostCard(
+          post: _post(
+            extraData: {'region_id': '河北·张家口·崇礼区', 'resort_id': '富龙滑雪场'},
+          ),
+          showAuthor: false,
+        ),
+      ),
+    );
+
+    expect(find.textContaining('崇礼区·富龙', findRichText: true), findsNothing);
   });
 
   testWidgets('标题与正文都会展示，不做简化行', (tester) async {
