@@ -13,6 +13,16 @@ class ProfileCache {
 
   static Map<String, dynamic>? get(String userId) => _rows[userId];
 
+  /// 直接把已知的资料写进缓存。
+  ///
+  /// 合并查询 `feed_page` 已经带回了作者资料，灌进来之后
+  /// [ensure] 就不必再发一次 user_profiles 请求。
+  static void prime(Map<String, Map<String, dynamic>> profiles) {
+    for (final entry in profiles.entries) {
+      if (entry.key.isNotEmpty) _rows[entry.key] = entry.value;
+    }
+  }
+
   /// 补齐缺失的资料；[force] 为 true 时重新拉取已知用户。
   /// 返回本次是否真的发了请求。
   static Future<bool> ensure(

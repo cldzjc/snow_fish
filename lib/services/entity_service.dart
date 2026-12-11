@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/base_entity.dart';
+import '../models/entity_feed_page.dart';
 import '../media_service.dart';
 
 /// 统一实体服务
@@ -265,6 +266,54 @@ class EntityService {
     );
     if (startAt == null) return false;
     return startAt.isBefore(DateTime.now());
+  }
+
+  /// 首屏信息流：一次 RPC 拿齐帖子 + 媒体 + 作者 + 点赞状态。
+  ///
+  /// 相比原来「查帖子 → 再查作者和点赞」，少一层请求瀑布（实测每层约 200ms）。
+  /// 失败时抛异常，由调用方回退到老的多请求路径。
+  Future<EntityFeedPage> fetchFeedMerged({
+    List<String>? circleIds,
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    final raw = await _client.rpc(
+      'feed_page',
+      params: {
+        'p_limit': limit,
+        'p_offset': offset,
+        'p_circle_ids': circleIds,
+      },
+    );
+    final rows = raw is List ? raw : const <dynamic>[];
+    final posts = <BaseEntity>[];
+    final profiles = <String, Map<String, dynamic>>{};
+    final counts = <String, int>{};
+    final liked = <String>{};
+
+    for (final item in rows) {
+      final map = Map<String, dynamic>.from(item as Map);
+      final id = map['id'] as String? ?? '';
+      final author = map['author'];
+      if (author is Map) {
+        final profile = Map<String, dynamic>.from(author);
+        final authorId = profile['id'] as String?;
+        if (authorId != null && authorId.isNotEmpty) {
+          profiles[authorId] = profile;
+        }
+      }
+      final count = map['like_count'];
+      if (id.isNotEmpty && count is num) counts[id] = count.toInt();
+      if (id.isNotEmpty && map['liked_by_me'] == true) liked.add(id);
+      posts.add(BaseEntity.fromJson(map));
+    }
+
+    return EntityFeedPage(
+      posts: posts,
+      profiles: profiles,
+      likeCounts: counts,
+      likedIds: liked,
+    );
   }
 
   /// 批量获取实体点赞数（来自 interaction_counters）。

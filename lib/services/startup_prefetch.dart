@@ -10,6 +10,7 @@ import '../utils/media_url.dart';
 import 'circle_repository.dart';
 import 'entity_service.dart';
 import 'feed_cache.dart';
+import 'like_stats_cache.dart';
 import 'my_profile_store.dart';
 import 'profile_cache.dart';
 
@@ -25,13 +26,9 @@ class StartupPrefetch {
   static Future<void> start() => _task ??= _run();
 
   static Future<void> _run() async {
-    final home = _guard(
-      FeedCache.load<List<BaseEntity>>(
-        FeedCache.homeKey,
-        () => EntityService().fetchSkCommunity(limit: 20),
-      ),
-      const <BaseEntity>[],
-    );
+    // 首页走合并查询：一次拿回帖子 + 作者 + 点赞状态，并把结果灌进全局缓存，
+    // 列表渲染时就不用再补两次请求。
+    final home = _guard(_loadHomeMerged(), const <BaseEntity>[]);
 
     unawaited(
       _guard(
@@ -52,18 +49,37 @@ class StartupPrefetch {
       await _guard(
         FeedCache.load<List<BaseEntity>>(
           FeedCache.circleKey(scope),
-          () => EntityService().fetchCirclePosts(circleIds: scope),
+          () => _loadMerged(scope),
         ),
         const <BaseEntity>[],
       );
     }();
 
     final posts = await home;
-    // 作者资料 + 头像先拿好，卡片一出现就是完整状态。
+    // 作者资料已经在合并查询里灌好了，这里只是兜住失败的作者。
     await _guard(ProfileCache.ensure(posts.map((post) => post.userId)), false);
     _prewarmAvatars(posts);
 
     await circleFeed;
+  }
+
+  static Future<List<BaseEntity>> _loadHomeMerged() =>
+      FeedCache.load<List<BaseEntity>>(FeedCache.homeKey, () => _loadMerged());
+
+  /// 合并查询并把作者 / 点赞状态写进全局缓存；失败时退回老的多请求路径。
+  static Future<List<BaseEntity>> _loadMerged([List<String>? circleIds]) async {
+    final service = EntityService();
+    try {
+      final page = await service.fetchFeedMerged(circleIds: circleIds, limit: 20);
+      ProfileCache.prime(page.profiles);
+      LikeStatsCache.putAll(page.likeCounts, page.likedIds);
+      return page.posts;
+    } catch (error) {
+      debugPrint('开屏合并查询失败，回退多请求路径: $error');
+      return circleIds == null
+          ? service.fetchSkCommunity(limit: 20)
+          : service.fetchCirclePosts(circleIds: circleIds);
+    }
   }
 
   static Future<T> _guard<T>(Future<T> future, T fallback) async {

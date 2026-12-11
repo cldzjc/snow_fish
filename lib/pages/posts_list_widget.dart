@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../models/base_entity.dart';
+import '../models/entity_feed_page.dart';
 import '../models/refresh_result.dart';
 import '../services/entity_service.dart';
 import '../services/feed_cache.dart';
+import '../services/like_stats_cache.dart';
 import '../services/my_profile_store.dart';
 import '../services/profile_cache.dart';
 import '../theme/app_spacing.dart';
@@ -127,15 +129,44 @@ class PostsListWidgetState extends State<PostsListWidget>
       ? FeedCache.circleKey(widget.circleIds!)
       : FeedCache.homeKey;
 
-  Future<List<BaseEntity>> _fetchPage(int offset) {
-    if (_isCircleFeed) {
-      return _entityService.fetchCirclePosts(
-        circleIds: widget.circleIds!,
+  Future<List<BaseEntity>> _fetchPage(int offset) async {
+    final page = await _fetchMergedPage(offset);
+    return page.posts;
+  }
+
+  /// 优先走合并查询；RPC 不可用（迁移没跑 / 网络异常）时回退到老路径。
+  ///
+  /// 合并查询顺手把作者资料和点赞状态带回来，直接灌进全局缓存，
+  /// 这样后面的 [_loadProfiles] / [_loadLikeStats] 都不用再发请求。
+  Future<EntityFeedPage> _fetchMergedPage(int offset) async {
+    try {
+      final page = await _entityService.fetchFeedMerged(
+        circleIds: _isCircleFeed ? widget.circleIds : null,
         limit: _pageSize,
         offset: offset,
       );
+      ProfileCache.prime(page.profiles);
+      LikeStatsCache.putAll(page.likeCounts, page.likedIds);
+      return page;
+    } catch (error) {
+      debugPrint('合并信息流查询失败，回退多请求路径: $error');
+      final posts = _isCircleFeed
+          ? await _entityService.fetchCirclePosts(
+              circleIds: widget.circleIds!,
+              limit: _pageSize,
+              offset: offset,
+            )
+          : await _entityService.fetchSkCommunity(
+              limit: _pageSize,
+              offset: offset,
+            );
+      return EntityFeedPage(
+        posts: posts,
+        profiles: const {},
+        likeCounts: const {},
+        likedIds: const {},
+      );
     }
-    return _entityService.fetchSkCommunity(limit: _pageSize, offset: offset);
   }
 
   Future<void> _loadInitial({
@@ -241,16 +272,42 @@ class PostsListWidgetState extends State<PostsListWidget>
   Future<void> _loadLikeStats(List<BaseEntity> posts) async {
     final ids = posts.map((item) => item.id).toList();
     if (ids.isEmpty) return;
+
+    // 合并查询已经带回了点赞状态，先用缓存里的，只补缺的那些。
+    final seededCounts = <String, int>{};
+    final seededLiked = <String>{};
+    final missing = <String>[];
+    for (final id in ids) {
+      final count = LikeStatsCache.countOf(id);
+      final liked = LikeStatsCache.likedOf(id);
+      if (count != null && liked != null) {
+        seededCounts[id] = count;
+        if (liked) seededLiked.add(id);
+      } else {
+        missing.add(id);
+      }
+    }
+    if (seededCounts.isNotEmpty && mounted) {
+      setState(() {
+        _likeCounts.addAll(seededCounts);
+        _likedIds.addAll(seededLiked);
+      });
+    }
+    if (missing.isEmpty) return;
+
     try {
       // 两个查询互不依赖，并行发；串行会白白多等一个来回。
       final results = await Future.wait<Object>([
-        _entityService.fetchLikeCounts(ids),
-        _entityService.fetchLikedEntityIds(ids),
+        _entityService.fetchLikeCounts(missing),
+        _entityService.fetchLikedEntityIds(missing),
       ]);
       if (!mounted) return;
+      final counts = results[0] as Map<String, int>;
+      final liked = results[1] as Set<String>;
+      LikeStatsCache.putAll(counts, liked);
       setState(() {
-        _likeCounts.addAll(results[0] as Map<String, int>);
-        _likedIds.addAll(results[1] as Set<String>);
+        _likeCounts.addAll(counts);
+        _likedIds.addAll(liked);
       });
     } catch (e) {
       debugPrint('加载点赞统计失败: $e');
@@ -271,6 +328,11 @@ class PostsListWidgetState extends State<PostsListWidget>
         _likeCounts[post.id] = countBefore + 1;
       }
     });
+    LikeStatsCache.setLike(
+      post.id,
+      liked: !likedBefore,
+      count: _likeCounts[post.id],
+    );
     try {
       await _entityService.toggleVote(entityId: post.id, score: 5);
     } catch (e) {

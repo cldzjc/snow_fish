@@ -3,7 +3,7 @@
 /// 每次发布到 Cloudflare 前手动递增：
 ///   1.0.1 → 1.0.2（修 bug）→ 1.1.0（加功能）→ 2.0.0（大改）
 /// 只允许追加，不要回退已发布过的编号。
-const String appVersion = '1.7.1';
+const String appVersion = '1.8.0';
 
 /// 本次版本包含的主要变更，便于对照线上是否为预期版本。
-const String appVersionNote = '点赞统计两个查询改为并行，少一个网络来回';
+const String appVersionNote = '首屏信息流改为一次合并查询，少两层网络请求';
