@@ -242,12 +242,15 @@ class PostsListWidgetState extends State<PostsListWidget>
     final ids = posts.map((item) => item.id).toList();
     if (ids.isEmpty) return;
     try {
-      final counts = await _entityService.fetchLikeCounts(ids);
-      final liked = await _entityService.fetchLikedEntityIds(ids);
+      // 两个查询互不依赖，并行发；串行会白白多等一个来回。
+      final results = await Future.wait<Object>([
+        _entityService.fetchLikeCounts(ids),
+        _entityService.fetchLikedEntityIds(ids),
+      ]);
       if (!mounted) return;
       setState(() {
-        _likeCounts.addAll(counts);
-        _likedIds.addAll(liked);
+        _likeCounts.addAll(results[0] as Map<String, int>);
+        _likedIds.addAll(results[1] as Set<String>);
       });
     } catch (e) {
       debugPrint('加载点赞统计失败: $e');
