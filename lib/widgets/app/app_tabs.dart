@@ -4,16 +4,17 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 
-/// 等分下划线 Tab。
+/// 等分 Tab，视觉参考 X：选中加粗黑字 + 下方一小段圆角指示条，未选中浅灰。
 ///
-/// 文案小一号、下划线只画在文字宽度上，视觉更轻，给内容让出空间。
+/// 原来字号 14、下划线由 Spacer 顶着，文字容易偏上、指示条离底线也远；
+/// 现在用 Stack 把文字真正垂直居中，指示条贴底，切换时宽度收放。
 class AppTabs extends StatelessWidget {
   const AppTabs({
     super.key,
     required this.tabs,
     required this.index,
     required this.onChanged,
-    this.height = 42,
+    this.height = 44,
   });
 
   final List<String> tabs;
@@ -38,32 +39,37 @@ class AppTabs extends StatelessWidget {
                 button: true,
                 child: InkWell(
                   onTap: () => onChanged(i),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Stack(
+                    alignment: Alignment.center,
                     children: [
-                      const Spacer(),
-                      Text(
-                        tabs[i],
-                        style: AppText.label.copyWith(
-                          fontSize: 14,
-                          fontWeight: i == index
-                              ? FontWeight.w700
-                              : FontWeight.w400,
-                          color: i == index ? colors.ink : colors.muted,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(
+                          tabs[i],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.label.copyWith(
+                            fontSize: 15,
+                            fontWeight: i == index
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: i == index ? colors.ink : colors.muted,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeOut,
-                        height: 2.5,
-                        width: i == index ? 20 : 0,
-                        decoration: BoxDecoration(
-                          color: colors.ink,
-                          borderRadius: BorderRadius.circular(999),
+                      Positioned(
+                        bottom: 0,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          height: 3,
+                          width: i == index ? 28 : 0,
+                          decoration: BoxDecoration(
+                            color: colors.ink,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 4),
                     ],
                   ),
                 ),

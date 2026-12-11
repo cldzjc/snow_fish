@@ -1,16 +1,12 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../constants/geo.dart';
 import '../models/refresh_result.dart';
 import '../services/my_profile_store.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_typography.dart';
 import '../widgets/app/app_avatar.dart';
 import '../widgets/app/app_tabs.dart';
 import '../widgets/app/brand_mark.dart';
-import '../widgets/app/geo_picker_sheet.dart';
 import '../widgets/app/immersive.dart';
 import '../widgets/app/lottie_pull_refresh.dart';
 import 'activity_list_widget.dart';
@@ -18,7 +14,6 @@ import 'circle_feed_widget.dart';
 import 'login_page.dart';
 import 'posts_list_widget.dart';
 import 'profile_page.dart';
-import '../utils/error_text.dart';
 
 /// 首页当前是否停留在「约约约」，供底部发布入口判断默认发布类型。
 final ValueNotifier<bool> homeActivityTabActive = ValueNotifier<bool>(false);
@@ -132,39 +127,6 @@ class _HomePageState extends State<HomePage>
     if (mounted) await MyProfileStore.load();
   }
 
-  /// 点击地区标签：切换常驻地点并广播，所有页面立即同步。
-  Future<void> _switchRegion() async {
-    final current = MyProfileStore.value;
-    final selection = await showGeoPicker(
-      context,
-      title: '我的常驻地点',
-      initialRegion: current?['resident_region'] as String?,
-      initialResort: current?['resident_resort'] as String?,
-    );
-    if (selection == null || !mounted) return;
-
-    try {
-      await MyProfileStore.updateLocation(
-        region: selection.region,
-        resort: selection.resort,
-      );
-      if (!mounted) return;
-      // 作者标签、约约约默认地区都跟着刷新。
-      _postsKey.currentState?.reloadProfiles();
-      _activityKey.currentState?.refreshNow();
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text('常驻地点已更新为 ${selection.display}')),
-        );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(error, fallback: '地点更新失败'))),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -226,8 +188,10 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  /// 品牌标识栏：左用户、中 logo、右常驻地点。
+  /// 品牌标识栏：左用户、中 logo。
   ///
+  /// 右侧原本是「常驻地点」胶囊，按产品要求去掉——地点不再占首页顶栏，
+  /// 改到帖子卡片的作者行里以浅灰小字出现。
   /// 左右两栏等宽（随屏宽缩放），中间的 Expanded 就正好居中，
   /// 屏宽再窄 logo 也只是等比缩小，不会被挤没。
   Widget _buildBrandBar() {
@@ -256,16 +220,7 @@ class _HomePageState extends State<HomePage>
                   ),
                 ),
               ),
-              SizedBox(
-                width: sideSlot,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: _buildRegionChip(),
-                  ),
-                ),
-              ),
+              SizedBox(width: sideSlot),
             ],
           );
         },
@@ -307,69 +262,6 @@ class _HomePageState extends State<HomePage>
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: colors.ink,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  /// 常驻地点胶囊：图标 + 地区，点击可切换。
-  Widget _buildRegionChip() {
-    final colors = context.colors;
-    final geo = GeoRepository.instance;
-
-    return ValueListenableBuilder<Map<String, dynamic>?>(
-      valueListenable: MyProfileStore.profile,
-      builder: (context, profile, _) {
-        final region = (profile?['resident_region'] as String?)?.trim() ?? '';
-        final resort = (profile?['resident_resort'] as String?)?.trim() ?? '';
-        // 只显示最末一级行政区 + 雪场，例如「崇礼·富龙」，避免胶囊过长。
-        final parts = <String>[
-          if (region.isNotEmpty) region.split('·').last.trim(),
-          if (resort.isNotEmpty && resort != geo.noFixedResort)
-            shortResortName(resort),
-        ];
-        final label = parts.isEmpty ? '选择地点' : parts.join('·');
-
-        return Semantics(
-          button: true,
-          label: '切换常驻地点，当前 $label',
-          child: InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap: _switchRegion,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 30,
-                    height: 18,
-                    child: SvgPicture.asset(
-                      'assets/brand/icon_region.svg',
-                      fit: BoxFit.contain,
-                      colorFilter: ColorFilter.mode(
-                        colors.muted,
-                        BlendMode.srcIn,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.caption.copyWith(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: colors.muted,
                       ),
                     ),
                   ),

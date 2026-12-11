@@ -16,6 +16,12 @@ import 'app/app_sheet.dart';
 import 'app/media_strip.dart';
 import 'app/status_chip.dart';
 
+/// 名称、地点、时间之间的「·」分隔，字号跟随 meta 保持一致。
+TextSpan _metaDotSpan(AppColors colors) => TextSpan(
+  text: ' · ',
+  style: AppText.meta.copyWith(color: colors.muted),
+);
+
 /// 全站统一的帖子卡片。
 ///
 /// 首页信息流、我的帖子、我的收藏、我的活动都使用这一份实现，
@@ -189,36 +195,39 @@ class PostCard extends StatelessWidget {
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: onOpenProfile,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        if (displayName != null)
-                          Flexible(
-                            child: Text(
-                              displayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                    // 姓名 / 地点 / 时间排一行，像 X 的「名字 @handle · 时间」。
+                    // 地点以前在卡片右上角，太抢眼又没信息量，降到作者名后面。
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          if (displayName != null)
+                            TextSpan(
+                              text: displayName,
                               style: AppText.title.copyWith(color: colors.ink),
                             ),
+                          if (_regionLabel.isNotEmpty) ...[
+                            if (displayName != null) _metaDotSpan(colors),
+                            TextSpan(
+                              text: _regionLabel,
+                              style: AppText.meta.copyWith(
+                                color: colors.muted,
+                              ),
+                            ),
+                          ],
+                          _metaDotSpan(colors),
+                          TextSpan(
+                            text: TimeUtils.formatRelativeTime(
+                              post.createdAt,
+                            ),
+                            style: AppText.meta.copyWith(color: colors.muted),
                           ),
-                        if (displayName != null)
-                          const SizedBox(width: AppSpace.sm),
-                        Text(
-                          TimeUtils.formatRelativeTime(post.createdAt),
-                          style: AppText.meta.copyWith(color: colors.muted),
-                        ),
-                      ],
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),
-                if (_regionLabel.isNotEmpty) ...[
-                  const SizedBox(width: AppSpace.sm),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 112),
-                    child: _CardTag(label: _regionLabel),
-                  ),
-                ],
                 if (_hasMenu)
                   Semantics(
                     button: true,
@@ -233,36 +242,23 @@ class PostCard extends StatelessWidget {
                   const SizedBox(width: AppSpace.md),
               ],
             )
-          else if (!showAuthor && (_regionLabel.isNotEmpty || _hasMenu))
+          else if (!showAuthor && _hasMenu)
             SizedBox(
               height: 30,
               child: Row(
                 children: [
                   const Spacer(),
-                  if (_regionLabel.isNotEmpty)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 120),
-                      child: _CardTag(label: _regionLabel),
+                  IconButton(
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 40,
+                      height: 30,
                     ),
-                  if (_hasMenu)
-                    Padding(
-                      padding: const EdgeInsets.only(left: AppSpace.xs),
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 40,
-                          height: 30,
-                        ),
-                        visualDensity: VisualDensity.compact,
-                        tooltip: '更多操作',
-                        icon: Icon(
-                          AppIcons.more,
-                          color: colors.muted,
-                          size: 20,
-                        ),
-                        onPressed: () => _openMenu(context),
-                      ),
-                    ),
+                    visualDensity: VisualDensity.compact,
+                    tooltip: '更多操作',
+                    icon: Icon(AppIcons.more, color: colors.muted, size: 20),
+                    onPressed: () => _openMenu(context),
+                  ),
                 ],
               ),
             )
@@ -357,24 +353,6 @@ class PostCard extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// 卡片右上角的位置 / 圈子标签。
-class _CardTag extends StatelessWidget {
-  const _CardTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: AppText.meta.copyWith(color: colors.muted),
     );
   }
 }
