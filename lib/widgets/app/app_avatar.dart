@@ -45,6 +45,10 @@ class AppAvatar extends StatelessWidget {
             ? CachedNetworkImage(
                 imageUrl: avatarThumb(trimmed, size),
                 fit: BoxFit.cover,
+                // 按显示尺寸解码：头像原图可能是 1000px 的 HEIC，
+                // 不解码限制的话每张解码后要吃掉好几 MB 内存。
+                memCacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+                    .round(),
                 fadeInDuration: const Duration(milliseconds: 120),
                 placeholder: (_, __) => fallback,
                 errorWidget: (_, __, ___) => fallback,

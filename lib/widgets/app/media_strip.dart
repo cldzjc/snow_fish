@@ -179,6 +179,10 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
           CachedNetworkImage(
             imageUrl: videoPoster(widget.media.url),
             fit: widget.fit,
+            memCacheWidth: (MediaQuery.sizeOf(context).width *
+                    MediaQuery.devicePixelRatioOf(context))
+                .round()
+                .clamp(320, 1440),
             fadeInDuration: const Duration(milliseconds: 150),
             placeholder: (_, __) =>
                 ColoredBox(color: context.colors.soft),
@@ -373,13 +377,15 @@ class _Preview extends StatelessWidget {
               : null)
         : item.url.trim();
     // 卡片里只是预览，用 OSS 缩略图即可；点开看的才是原图。
+    final thumbWidth = (displayWidth * 2).round().clamp(320, 1600);
     final thumbUrl = previewUrl == null || previewUrl.isEmpty
         ? null
-        : mediaThumb(
-            previewUrl,
-            width: (displayWidth * 2).round().clamp(320, 1600),
-            crop: false,
-          );
+        : mediaThumb(previewUrl, width: thumbWidth, crop: false);
+    // 按实际显示像素解码，避免把 1600px 的缩略图按原尺寸放进内存缓存。
+    final decodeWidth =
+        (displayWidth * MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(160, 1600);
 
     return Stack(
       fit: StackFit.expand,
@@ -394,6 +400,7 @@ class _Preview extends StatelessWidget {
           CachedNetworkImage(
             imageUrl: thumbUrl,
             fit: BoxFit.cover,
+            memCacheWidth: decodeWidth,
             fadeInDuration: const Duration(milliseconds: 150),
             placeholder: (_, __) => Container(color: colors.soft),
             errorWidget: (_, __, ___) => Container(

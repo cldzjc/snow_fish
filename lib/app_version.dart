@@ -3,7 +3,7 @@
 /// 每次发布到 Cloudflare 前手动递增：
 ///   1.0.1 → 1.0.2（修 bug）→ 1.1.0（加功能）→ 2.0.0（大改）
 /// 只允许追加，不要回退已发布过的编号。
-const String appVersion = '1.6.6';
+const String appVersion = '1.6.7';
 
 /// 本次版本包含的主要变更，便于对照线上是否为预期版本。
-const String appVersionNote = '修掉发版后老用户被缓存卡住的问题';
+const String appVersionNote = '首屏更快：构建瘦身 + 引擎长缓存 + 图片按显示尺寸解码';

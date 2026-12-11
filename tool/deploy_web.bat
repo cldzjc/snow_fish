@@ -1,20 +1,29 @@
 @echo off
-rem 构建并部署 Web 到 Cloudflare Pages。
-rem   tool\deploy_web.bat           构建 + 部署
-rem   tool\deploy_web.bat build     只构建，不部署
+rem Build and deploy the web app to Cloudflare Pages.
+rem   tool\deploy_web.bat          build + deploy
+rem   tool\deploy_web.bat build    build only, no deploy
 rem
-rem --no-tree-shake-icons 是必需的：图标瘦身要调用 Flutter 自带的 font-subset.exe，
-rem 该文件无数字签名，会被 Windows 11 的智能应用控制（Smart App Control）拦截，
-rem 直接用 flutter build web 会在 web_release_bundle 阶段报「应用程序控制策略已阻止此文件」。
+rem Notes:
+rem  * --no-tree-shake-icons is required on machines where Windows Smart App
+rem    Control blocks Flutter's font-subset.exe (unsigned binary). Without the
+rem    flag the build fails at the web_release_bundle step. Side effect: the
+rem    full MaterialIcons font (~1.5MB) ships instead of a subset.
+rem  * tool\trim_web.ps1 removes ~20MB of engine artifacts we never serve
+rem    (skwasm, chromium canvaskit, .symbols). See that script for details.
 
 setlocal
 cd /d "%~dp0.."
 
-rem 某些终端会预设 CI=true，导致 wrangler 认为无人值守而拒绝用 OAuth 凭据。
+rem Some terminals preset CI=true, which makes wrangler refuse OAuth creds.
 set CI=
 
-echo [1/2] flutter build web --release --no-tree-shake-icons
+echo [1/3] flutter build web --release --no-tree-shake-icons
 call flutter build web --release --no-tree-shake-icons
+if errorlevel 1 goto fail
+
+echo.
+echo [2/3] trim unused engine artifacts
+powershell -NoProfile -ExecutionPolicy Bypass -File "tool\trim_web.ps1" -WebRoot "build\web"
 if errorlevel 1 goto fail
 
 if /i "%~1"=="build" (
@@ -24,7 +33,7 @@ if /i "%~1"=="build" (
 )
 
 echo.
-echo [2/2] npx wrangler pages deploy build\web --project-name skneo
+echo [3/3] npx wrangler pages deploy build\web --project-name skneo
 call npx wrangler pages deploy build\web --project-name skneo
 if errorlevel 1 goto fail
 
@@ -34,5 +43,5 @@ exit /b 0
 
 :fail
 echo.
-echo FAILED. 见上面的输出。
+echo FAILED. See output above.
 exit /b 1
