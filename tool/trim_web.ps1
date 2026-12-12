@@ -62,6 +62,8 @@ Get-ChildItem $WebRoot -Recurse -File -Include *.symbols, *.map -ErrorAction Sil
 $stub = @'
 // skneo: lightweight Service Worker. It intercepts no requests.
 // Its only job is to drop caches left behind by older versions.
+// Deliberately does NOT call clients.claim(): taking over a page mid-load
+// would force it to re-fetch everything. The next navigation picks this up.
 self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", (event) => {
@@ -73,7 +75,6 @@ self.addEventListener("activate", (event) => {
       } catch (_) {
         // cache cleanup is best-effort
       }
-      await self.clients.claim();
     })()
   );
 });

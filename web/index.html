@@ -47,6 +47,32 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <!--
+    清理历史遗留的 Service Worker。
+    早期版本用 Flutter 默认的 offline-first 策略，把 index.html 和
+    flutter_bootstrap.js 一起预缓存了，于是发版后页面永远读到旧入口，
+    用户被永久卡在老版本（这也是「部署成功但界面没变」的真正原因）。
+    这里只在「本机已经存在注册」时才注册清理用替身：它不含 fetch 监听、
+    不拦截任何请求，安装后立即接管并清空所有旧缓存。
+    全新访客不会注册任何 Service Worker。
+  -->
+  <script>
+    (function () {
+      if (!('serviceWorker' in navigator)) return;
+      navigator.serviceWorker
+        .getRegistrations()
+        .then(function (regs) {
+          if (!regs.length) return;
+          return navigator.serviceWorker.register(
+            '/flutter_service_worker.js?cleanup=1',
+            { scope: '/' }
+          );
+        })
+        .catch(function () {
+          // 清理失败不影响页面加载
+        });
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

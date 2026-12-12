@@ -11,14 +11,23 @@ rem    full MaterialIcons font (~1.5MB) ships instead of a subset.
 rem  * tool\trim_web.ps1 removes ~20MB of engine artifacts we never serve
 rem    (skwasm, chromium canvaskit, .symbols). See that script for details.
 
+rem  * --pwa-strategy=none 关掉 Service Worker 预缓存。
+rem    默认策略会把 main.dart.js（4MB+）一起预缓存，安装慢时浏览器直接放弃，
+rem    旧 SW 继续用旧缓存供页面，于是「部署了但页面不变」。
+rem    用 none 之后生成的入口是 _flutter.loader.load()（不带 SW 配置），
+rem    新访客根本不会注册 SW；已经装过旧 SW 的设备会在下次更新检查时
+rem    拿到 tool\trim_web.ps1 写入的清理用替身，自动换掉并清空旧缓存。
+rem  * tool\trim_web.ps1 还会把入口 URL 改成 main.dart.js?v=<版本号>，
+rem    让任何残留缓存都无法命中。
+
 setlocal
 cd /d "%~dp0.."
 
 rem Some terminals preset CI=true, which makes wrangler refuse OAuth creds.
 set CI=
 
-echo [1/3] flutter build web --release --no-tree-shake-icons
-call flutter build web --release --no-tree-shake-icons
+echo [1/3] flutter build web --release --pwa-strategy=none
+call flutter build web --release --no-tree-shake-icons --pwa-strategy=none
 if errorlevel 1 goto fail
 
 echo.
