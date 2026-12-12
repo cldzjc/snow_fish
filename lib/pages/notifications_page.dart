@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -16,6 +18,26 @@ import '../utils/error_text.dart';
 
 /// 底部导航红点监听的未读数量。
 final ValueNotifier<int> notificationUnreadCount = ValueNotifier<int>(0);
+
+/// 只刷新未读数量（一次极小的 RPC），不重新拉通知列表。
+///
+/// 底部导航切到通知页、或 App 回到前台时调用，保证角标是新的。
+Future<void> refreshNotificationUnread() async {
+  final client = Supabase.instance.client;
+  if (client.auth.currentUser == null) {
+    notificationUnreadCount.value = 0;
+    return;
+  }
+  try {
+    final unread = await client.rpc('get_notification_unread_count');
+    final count = unread is int ? unread : (unread as num?)?.toInt() ?? 0;
+    if (count != notificationUnreadCount.value) {
+      notificationUnreadCount.value = count;
+    }
+  } catch (_) {
+    // 后台刷新失败不打扰用户，等下一次。
+  }
+}
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -39,11 +61,33 @@ class _NotificationsPageState extends State<NotificationsPage>
   @override
   bool get wantKeepAlive => true;
 
+  /// 未读角标的后台刷新：定时 + 回到前台。
+  ///
+  /// 原来只在 initState 里算一次，整个会话都不会再更新，
+  /// 用户逛着逛着收到新消息，底部铃铛一直是旧的。
+  Timer? _unreadTimer;
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _unreadTimer = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => _refreshUnreadOnly(),
+    );
+    _lifecycle = AppLifecycleListener(onResume: _refreshUnreadOnly);
   }
+
+  @override
+  void dispose() {
+    _unreadTimer?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// 只更新角标数字，不重新拉整页列表。
+  Future<void> _refreshUnreadOnly() => refreshNotificationUnread();
 
   Future<void> _load() async {
     final userId = _client.auth.currentUser?.id;

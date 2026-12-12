@@ -100,6 +100,8 @@ class _HomeTabsState extends State<HomeTabs> {
     if (next < 0 || next == _stackIndex) return;
     revealChrome();
     setState(() => _stackIndex = next);
+    // 通知页有 keepAlive，不会重新 initState，这里补一次角标刷新。
+    if (slot == 3) unawaited(refreshNotificationUnread());
   }
 
   @override
