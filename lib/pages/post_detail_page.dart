@@ -16,6 +16,7 @@ import '../theme/app_typography.dart';
 import '../widgets/app/activity_form_sheets.dart';
 import '../widgets/app/app_avatar.dart';
 import '../widgets/app/app_button.dart';
+import '../widgets/app/app_dialog.dart';
 import '../widgets/app/app_field.dart';
 import '../widgets/app/app_icons.dart';
 import '../widgets/app/app_sheet.dart';
@@ -291,22 +292,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   Future<void> _deletePost() async {
     if (_deleting) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('删除内容'),
-        content: const Text('删除后不可恢复，评论与媒体会一并移除。确定继续吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirm(
+      context,
+      title: '删除这条内容？',
+      message: '删除后不可恢复，评论与媒体会一并移除。',
+      confirmLabel: '删除',
+      destructive: true,
     );
     if (confirmed != true) return;
     setState(() => _deleting = true);
@@ -440,25 +431,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
     }
 
     if (!mounted) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('确认申请参与？'),
-        content: Text(
-          '你的手机号 ${ContactService.mask(phone!)} 会提供给发起者，'
-          '方便你们碰头。对方同意后你也能看到对方的号码。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('否'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('是'),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirm(
+      context,
+      title: '申请参与这个活动？',
+      message:
+          '你的手机号 ${ContactService.mask(phone!)} 会提供给发起者，方便你们碰头。'
+          '对方同意后你也能看到对方的号码。',
+      cancelLabel: '再想想',
+      confirmLabel: '申请',
     );
     if (confirmed != true) return;
 
@@ -507,22 +487,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
     try {
       final phone = await _entityService.activityContact(requestId);
       if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('联系电话'),
-          content: SelectableText(
-            phone,
-            style: AppText.pageTitle.copyWith(
-              color: Theme.of(dialogContext).colorScheme.onSurface,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('知道了'),
-            ),
-          ],
+      await showAppInfo(
+        context,
+        title: '联系电话',
+        child: SelectableText(
+          phone,
+          style: AppText.pageTitle.copyWith(color: context.colors.ink),
         ),
       );
     } catch (e) {

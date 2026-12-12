@@ -7,6 +7,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../widgets/app/activity_form_sheets.dart';
+import '../widgets/app/app_dialog.dart';
 import '../widgets/app/app_icons.dart';
 import 'legal_page.dart';
 
@@ -50,22 +51,12 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _clearPhone() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('清除手机号？'),
-        content: const Text('清除后，发起活动时会要求你重新填写。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('清除'),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirm(
+      context,
+      title: '清除手机号？',
+      message: '清除后，发起活动时会要求你重新填写。',
+      confirmLabel: '清除',
+      destructive: true,
     );
     if (confirmed != true || !mounted) return;
     await ContactService().clearMine();
@@ -74,21 +65,11 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _signOut() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('退出登录？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('退出'),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirm(
+      context,
+      title: '退出登录？',
+      confirmLabel: '退出',
+      destructive: true,
     );
     if (confirmed != true) return;
     await Supabase.instance.client.auth.signOut();
@@ -160,20 +141,12 @@ class _SettingsPageState extends State<SettingsPage> {
 
   void _showContact(BuildContext context) {
     final colors = context.colors;
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('联系我'),
-        content: SelectableText(
-          SettingsPage.contactEmail,
-          style: AppText.body.copyWith(color: colors.ink),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('知道了'),
-          ),
-        ],
+    showAppInfo(
+      context,
+      title: '联系我',
+      child: SelectableText(
+        SettingsPage.contactEmail,
+        style: AppText.body.copyWith(color: colors.ink),
       ),
     );
   }

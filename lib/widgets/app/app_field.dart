@@ -43,11 +43,19 @@ class AppField extends StatelessWidget {
   }
 }
 
-/// 单行/多行输入框。
-class AppTextField extends StatelessWidget {
+/// iOS 风格输入框：浮动标签 + 校验反馈。
+///
+/// 三个体验点：
+/// 1. **浮动标签**：没输入时标签在框内当占位符，聚焦或有内容后缩小浮到框上方，
+///    始终看得到字段名，不会出现「输完就忘了这是什么框」。
+/// 2. **校验反馈**：出错时整个框水平轻晃一下、边框变红、提示从下方滑入；
+///    错误消失后提示自动收起。
+/// 3. **不加装饰**：无阴影、无填充，只有一条细边框。
+class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
     this.controller,
+    this.label,
     this.hint,
     this.minLines = 1,
     this.maxLines = 1,
@@ -55,20 +63,31 @@ class AppTextField extends StatelessWidget {
     this.obscureText = false,
     this.enabled = true,
     this.onChanged,
+    this.onSubmitted,
     this.autofocus = false,
     this.maxLength,
     this.style,
     this.borderless = false,
+    this.errorText,
+    this.prefixIcon,
+    this.textInputAction,
   });
 
   final TextEditingController? controller;
+
+  /// 浮动标签；为空时退化成普通占位符输入框。
+  final String? label;
+
+  /// 占位符；有 [label] 时只在聚焦后作为副提示出现。
   final String? hint;
+
   final int minLines;
   final int maxLines;
   final TextInputType? keyboardType;
   final bool obscureText;
   final bool enabled;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
   final bool autofocus;
   final int? maxLength;
 
@@ -78,41 +97,149 @@ class AppTextField extends StatelessWidget {
   /// 无外框输入，用于信息流式的发布页。
   final bool borderless;
 
+  /// 出错提示；从空变为非空时触发晃动。
+  final String? errorText;
+
+  final Widget? prefixIcon;
+  final TextInputAction? textInputAction;
+
+  @override
+  State<AppTextField> createState() => _AppTextFieldState();
+}
+
+class _AppTextFieldState extends State<AppTextField>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shake = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+
+  @override
+  void didUpdateWidget(covariant AppTextField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final hadError = (oldWidget.errorText ?? '').isNotEmpty;
+    final hasError = (widget.errorText ?? '').isNotEmpty;
+    if (hasError && !hadError) _shake.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final textStyle = style ?? AppText.body.copyWith(color: colors.ink);
-    final border = borderless
+    final textStyle = widget.style ?? AppText.body.copyWith(color: colors.ink);
+    final hasError = (widget.errorText ?? '').isNotEmpty;
+    final borderColor = hasError ? colors.danger : colors.line;
+    final labelStyle = AppText.caption.copyWith(
+      color: hasError ? colors.danger : colors.muted,
+    );
+
+    final border = widget.borderless
         ? InputBorder.none
         : OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
-            borderSide: BorderSide(color: colors.line),
+            borderSide: BorderSide(color: borderColor),
           );
-    return TextField(
-      controller: controller,
-      minLines: minLines,
-      maxLines: obscureText ? 1 : maxLines,
-      keyboardType: keyboardType,
-      obscureText: obscureText,
-      enabled: enabled,
-      onChanged: onChanged,
-      autofocus: autofocus,
-      maxLength: maxLength,
+
+    final field = TextField(
+      controller: widget.controller,
+      minLines: widget.minLines,
+      maxLines: widget.obscureText ? 1 : widget.maxLines,
+      keyboardType: widget.keyboardType,
+      obscureText: widget.obscureText,
+      enabled: widget.enabled,
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      autofocus: widget.autofocus,
+      maxLength: widget.maxLength,
+      textInputAction: widget.textInputAction,
       cursorColor: colors.ink,
       style: textStyle,
       decoration: InputDecoration(
-        hintText: hint,
+        // labelText + auto 就是原生浮动标签：空且未聚焦时缩在框内，
+        // 聚焦或有内容后浮到框上方。
+        labelText: widget.label,
+        labelStyle: labelStyle,
+        floatingLabelStyle: labelStyle,
+        hintText: widget.hint,
         hintStyle: textStyle.copyWith(color: colors.muted),
+        prefixIcon: widget.prefixIcon,
+        prefixIconConstraints: const BoxConstraints(minWidth: 40),
         border: border,
         enabledBorder: border,
-        focusedBorder: borderless ? InputBorder.none : border,
+        focusedBorder: border,
+        disabledBorder: border,
+        errorBorder: border,
+        focusedErrorBorder: border,
+        // 错误提示自己在下方画，关掉 Material 自带的那套。
+        errorStyle: const TextStyle(height: 0, fontSize: 0),
+        errorText: hasError ? '' : null,
         filled: false,
         isDense: true,
-        contentPadding: borderless
+        contentPadding: widget.borderless
             ? const EdgeInsets.symmetric(vertical: AppSpace.sm)
             : const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         counterStyle: AppText.caption.copyWith(color: colors.muted),
       ),
+    );
+
+    if (widget.borderless) return field;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AnimatedBuilder(
+          animation: _shake,
+          builder: (context, child) => Transform.translate(
+            // 左右 4px、衰减 4 次的抖动，比匀速晃更像「被撞了一下」。
+            offset: Offset(_shakeDx(_shake.value), 0),
+            child: child,
+          ),
+          child: field,
+        ),
+        _ErrorHint(text: widget.errorText),
+      ],
+    );
+  }
+
+  /// 0 → 0：四段快速左右摆，幅度线性衰减。
+  static double _shakeDx(double t) {
+    if (t <= 0 || t >= 1) return 0;
+    final cycles = 4 * t;
+    final index = cycles.floor();
+    final phase = cycles - index;
+    final direction = index.isEven ? 1.0 : -1.0;
+    return 4 * (1 - t) * direction * (1 - phase);
+  }
+}
+
+/// 从下方滑入、错误消失后自动收起的提示行。
+class _ErrorHint extends StatelessWidget {
+  const _ErrorHint({required this.text});
+
+  final String? text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final message = (text ?? '').trim();
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topLeft,
+      child: message.isEmpty
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.only(top: 6, left: 2),
+              child: Text(
+                message,
+                style: AppText.caption.copyWith(color: colors.danger),
+              ),
+            ),
     );
   }
 }

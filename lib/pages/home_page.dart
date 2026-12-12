@@ -1,19 +1,15 @@
 ﻿import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/refresh_result.dart';
 import '../services/my_profile_store.dart';
 import '../theme/app_colors.dart';
-import '../widgets/app/app_avatar.dart';
 import '../widgets/app/app_tabs.dart';
 import '../widgets/app/brand_mark.dart';
 import '../widgets/app/immersive.dart';
 import '../widgets/app/lottie_pull_refresh.dart';
 import 'activity_list_widget.dart';
 import 'circle_feed_widget.dart';
-import 'login_page.dart';
 import 'posts_list_widget.dart';
-import 'profile_page.dart';
 
 /// 首页当前是否停留在「约约约」，供底部发布入口判断默认发布类型。
 final ValueNotifier<bool> homeActivityTabActive = ValueNotifier<bool>(false);
@@ -106,27 +102,6 @@ class _HomePageState extends State<HomePage>
       );
   }
 
-  Future<void> _openLogin() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginPage()),
-    );
-    if (mounted) await MyProfileStore.load();
-  }
-
-  Future<void> _openMyProfile() async {
-    final userId = Supabase.instance.client.auth.currentUser?.id;
-    if (userId == null) {
-      await _openLogin();
-      return;
-    }
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => ProfilePage(userId: userId)),
-    );
-    if (mounted) await MyProfileStore.load();
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -188,95 +163,19 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  /// 品牌标识栏：左用户、中 logo。
+  /// 品牌标识栏：只有居中的 logo。
   ///
-  /// 右侧原本是「常驻地点」胶囊，按产品要求去掉——地点不再占首页顶栏，
-  /// 改到帖子卡片的作者行里以浅灰小字出现。
-  /// 左右两栏等宽（随屏宽缩放），中间的 Expanded 就正好居中，
-  /// 屏宽再窄 logo 也只是等比缩小，不会被挤没。
+  /// 产品要求极致简化：左上角的头像入口、右上角的常驻地点都已去掉，
+  /// 顶栏只留品牌标识，把注意力全给内容。
   Widget _buildBrandBar() {
     return SizedBox(
       height: _brandBarHeight,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final sideSlot = (constraints.maxWidth * 0.28).clamp(76.0, 108.0);
-          return Row(
-            children: [
-              SizedBox(
-                width: sideSlot,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 4),
-                    child: _buildUserChip(),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: BrandMarkLottie(controller: _brandAnim, height: 40),
-                  ),
-                ),
-              ),
-              SizedBox(width: sideSlot),
-            ],
-          );
-        },
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: BrandMarkLottie(controller: _brandAnim, height: 40),
+        ),
       ),
-    );
-  }
-
-  /// 用户入口：头像在上、名称在右下角小字，主次分明。
-  ///
-  /// 原来是头像与名字左右并排，两者一样高、一样抢眼，看起来分不清主次。
-  Widget _buildUserChip() {
-    final colors = context.colors;
-    final loggedIn = Supabase.instance.client.auth.currentUser != null;
-
-    return ValueListenableBuilder<Map<String, dynamic>?>(
-      valueListenable: MyProfileStore.profile,
-      builder: (context, profile, _) {
-        final avatarUrl = loggedIn ? (profile?['avatar_url'] as String?) : null;
-        final nickname = (profile?['nickname'] as String?)?.trim() ?? '';
-        final name = loggedIn ? (nickname.isEmpty ? '雪友' : nickname) : '登录';
-
-        return Semantics(
-          button: true,
-          label: loggedIn ? '$name 的主页' : '登录',
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: loggedIn ? _openMyProfile : _openLogin,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  AppAvatar(url: avatarUrl, size: 36),
-                  const SizedBox(height: 1),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 64),
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        fontSize: 10,
-                        height: 1.1,
-                        fontWeight: FontWeight.w500,
-                        color: colors.muted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

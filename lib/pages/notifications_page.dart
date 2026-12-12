@@ -284,10 +284,18 @@ class _NotificationsPageState extends State<NotificationsPage>
     if (_items.isEmpty) {
       return RefreshIndicator(
         onRefresh: _load,
-        child: const AppStateView(
-          icon: AppIcons.bell,
-          title: '暂时没有通知',
-          description: '有人点赞、评论或回复你时，会出现在这里。',
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 92),
+          children: const [
+            _PushUnavailableBanner(),
+            SizedBox(height: 96),
+            AppStateView(
+              icon: AppIcons.bell,
+              title: '暂时没有通知',
+              description: '有人点赞、评论或回复你时，会出现在这里。',
+            ),
+          ],
         ),
       );
     }
@@ -296,9 +304,11 @@ class _NotificationsPageState extends State<NotificationsPage>
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 92),
-        itemCount: _items.length,
+        // 顶部多一条常驻横幅，告诉用户为什么收不到站外推送。
+        itemCount: _items.length + 1,
         itemBuilder: (context, index) {
-          final item = _items[index];
+          if (index == 0) return const _PushUnavailableBanner();
+          final item = _items[index - 1];
           return _NotificationRow(
             item: item,
             unread: _isUnread(item),
@@ -523,6 +533,51 @@ class _NotificationRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 通知页顶部的常驻横幅。
+///
+/// 站外推送（Web Push）在国内安卓浏览器基本不可用，苹果也要用户先「添加到主屏幕」，
+/// 与其做一半不如不开这个口子，用一条真诚的提示把用户请回站内。
+class _PushUnavailableBanner extends StatelessWidget {
+  const _PushUnavailableBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        AppSpace.xl,
+        AppSpace.md,
+        AppSpace.xl,
+        AppSpace.xs,
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.lg,
+        vertical: AppSpace.md,
+      ),
+      decoration: BoxDecoration(
+        color: colors.soft,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(AppIcons.info, size: 16, color: colors.muted),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Text(
+              '当前作者因为没钱，没法做站外消息推送，还请大家常回家看看~',
+              style: AppText.caption.copyWith(
+                color: colors.muted,
+                height: 1.5,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

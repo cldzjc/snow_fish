@@ -29,6 +29,10 @@ class _RegisterPageState extends State<RegisterPage> {
   bool _otpSent = false;
   int _secondsRemaining = 0;
 
+  /// 字段级校验提示，显示在输入框下方，输入即清除。
+  String? _emailError;
+  String? _otpError;
+
   @override
   void dispose() {
     _countdownTimer?.cancel();
@@ -70,10 +74,13 @@ class _RegisterPageState extends State<RegisterPage> {
   Future<void> _sendCode() async {
     final email = _emailController.text.trim();
     if (!_isValidEmail(email)) {
-      _toast('请输入有效的邮箱地址', error: true);
+      setState(() => _emailError = '邮箱地址看起来不对，检查一下再试试');
       return;
     }
-    setState(() => _isLoading = true);
+    setState(() {
+      _emailError = null;
+      _isLoading = true;
+    });
     try {
       await Supabase.instance.client.auth.signInWithOtp(
         email: email,
@@ -99,10 +106,13 @@ class _RegisterPageState extends State<RegisterPage> {
     final email = _emailController.text.trim();
     final code = _otpController.text.trim();
     if (code.length != 6 || int.tryParse(code) == null) {
-      _toast('请输入邮件中的 6 位验证码', error: true);
+      setState(() => _otpError = '验证码是 6 位数字，看看邮件里那一串');
       return;
     }
-    setState(() => _isLoading = true);
+    setState(() {
+      _otpError = null;
+      _isLoading = true;
+    });
     try {
       final response = await Supabase.instance.client.auth.verifyOTP(
         email: email,
@@ -144,34 +154,39 @@ class _RegisterPageState extends State<RegisterPage> {
           const SizedBox(height: AppSpace.xxl),
           Text('从这里，加入雪友。', style: AppText.display.copyWith(color: colors.ink)),
           const SizedBox(height: AppSpace.xxxl),
-          AppField(
+          AppTextField(
+            controller: _emailController,
             label: '邮箱',
-            requiredMark: true,
-            child: AppTextField(
-              controller: _emailController,
-              hint: '输入邮箱地址',
-              keyboardType: TextInputType.emailAddress,
-              enabled: !_otpSent,
-            ),
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            enabled: !_otpSent,
+            errorText: _emailError,
+            onChanged: (_) {
+              if (_emailError != null) setState(() => _emailError = null);
+            },
           ),
           if (_otpSent) ...[
             const SizedBox(height: AppSpace.lg),
-            AppField(
-              label: '验证码',
-              requiredMark: true,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: AppTextField(
-                      controller: _otpController,
-                      hint: '6 位验证码',
-                      keyboardType: TextInputType.number,
-                      autofocus: true,
-                      maxLength: 6,
-                    ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: AppTextField(
+                    controller: _otpController,
+                    label: '验证码',
+                    keyboardType: TextInputType.number,
+                    autofocus: true,
+                    maxLength: 6,
+                    errorText: _otpError,
+                    onChanged: (_) {
+                      if (_otpError != null) setState(() => _otpError = null);
+                    },
                   ),
-                  const SizedBox(width: AppSpace.sm),
-                  AppButton(
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: AppButton(
                     label: _secondsRemaining > 0
                         ? '${_secondsRemaining}s'
                         : '重发',
@@ -181,8 +196,8 @@ class _RegisterPageState extends State<RegisterPage> {
                         ? null
                         : _sendCode,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
           const SizedBox(height: AppSpace.xxl),
