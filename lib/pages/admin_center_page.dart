@@ -9,6 +9,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../widgets/app/app_button.dart';
+import '../widgets/app/app_dialog.dart';
 import '../widgets/app/app_field.dart';
 import '../widgets/app/app_icons.dart';
 import '../widgets/app/app_sheet.dart';
@@ -94,38 +95,17 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
         : (authorName?.isNotEmpty ?? false ? authorName! : '内容作者');
 
     final noteController = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('确认处置？'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _impactDescription(targetType, authorLabel),
-                style: AppText.bodySmall.copyWith(color: context.colors.ink),
-              ),
-              const SizedBox(height: AppSpace.lg),
-              AppTextField(
-                controller: noteController,
-                hint: '处理依据（会通知被处理的人）',
-                maxLength: 200,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('确认处置'),
-          ),
-        ],
+    final confirmed = await showAppConfirm(
+      context,
+      title: '确认处置？',
+      confirmLabel: '确认处置',
+      destructive: true,
+      message: _impactDescription(targetType, authorLabel),
+      child: AppTextField(
+        controller: noteController,
+        label: '处理依据',
+        hint: '会通知被处理的人',
+        maxLength: 200,
       ),
     );
     final note = noteController.text.trim();
@@ -290,27 +270,15 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
     if (shouldApply == null || !mounted) return;
 
     final turningOff = shouldApply;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(turningOff ? '确认关停全站？' : '确认解除关停？'),
-        content: Text(
-          turningOff
-              ? '所有访客（包括你）会立刻看到白屏，只有你自己能在白屏上解除。\n\n'
-                    '不会删除任何数据，解除后原样恢复。'
-              : '恢复后所有人可以正常访问。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(turningOff ? '确认关停' : '确认解除'),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirm(
+      context,
+      title: turningOff ? '确认关停全站？' : '确认解除关停？',
+      message: turningOff
+          ? '所有访客（包括你）会立刻看到白屏，只有你自己能在白屏上解除。\n\n'
+                '不会删除任何数据，解除后原样恢复。'
+          : '恢复后所有人可以正常访问。',
+      confirmLabel: turningOff ? '确认关停' : '确认解除',
+      destructive: turningOff,
     );
     if (confirmed != true || !mounted) return;
 
@@ -559,36 +527,19 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
     final noteController = TextEditingController(
       text: approve ? '' : '含违规内容，已隐藏',
     );
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(approve ? '确认通过？' : '确认不通过？'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              approve ? '通过后所有访客都能看到这条内容。' : '不通过后内容会对其他人隐藏，作者会收到通知。',
-              style: AppText.bodySmall.copyWith(color: context.colors.ink),
-            ),
-            const SizedBox(height: AppSpace.lg),
-            AppTextField(
-              controller: noteController,
-              hint: approve ? '备注（可选）' : '不通过原因（会通知作者）',
-              maxLength: 200,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(approve ? '通过' : '不通过'),
-          ),
-        ],
+    final confirmed = await showAppConfirm(
+      context,
+      title: approve ? '确认通过？' : '确认不通过？',
+      message: approve
+          ? '通过后所有访客都能看到这条内容。'
+          : '不通过后内容会对其他人隐藏，作者会收到通知。',
+      confirmLabel: approve ? '通过' : '不通过',
+      destructive: !approve,
+      child: AppTextField(
+        controller: noteController,
+        label: approve ? '备注' : '不通过原因',
+        hint: approve ? '可选' : '会通知作者',
+        maxLength: 200,
       ),
     );
     if (confirmed != true) return;
@@ -619,42 +570,21 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
     final label = (nickname == null || nickname.isEmpty) ? '该用户' : nickname;
 
     final noteController = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('解封「$label」？'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '将要执行：\n'
-                '· 账号恢复为正常，可以发帖、评论、点赞、收藏、报名\n'
-                '· 把「因封号而隐藏」的内容全部恢复可见\n'
-                '· 不会恢复已经被删除的内容\n\n'
-                '涉及表：user_profiles、entities、comments、moderation_actions、notifications。',
-                style: AppText.bodySmall.copyWith(color: context.colors.ink),
-              ),
-              const SizedBox(height: AppSpace.lg),
-              AppTextField(
-                controller: noteController,
-                hint: '解封说明（选填）',
-                maxLength: 200,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('确认解封'),
-          ),
-        ],
+    final confirmed = await showAppConfirm(
+      context,
+      title: '解封「$label」？',
+      message:
+          '将要执行：\n'
+          '· 账号恢复为正常，可以发帖、评论、点赞、收藏、报名\n'
+          '· 把「因封号而隐藏」的内容全部恢复可见\n'
+          '· 不会恢复已经被删除的内容\n\n'
+          '涉及表：user_profiles、entities、comments、moderation_actions、notifications。',
+      confirmLabel: '确认解封',
+      child: AppTextField(
+        controller: noteController,
+        label: '解封说明',
+        hint: '选填',
+        maxLength: 200,
       ),
     );
     final note = noteController.text.trim();

@@ -14,11 +14,13 @@ Future<bool?> showAppConfirm(
   String cancelLabel = '取消',
   String confirmLabel = '确定',
   bool destructive = false,
+  Widget? child,
 }) {
   return _showAppDialogBase<bool>(
     context,
     title: title,
     message: message,
+    content: child,
     footer: Builder(
       builder: (dialogContext) {
         final colors = dialogContext.colors;
@@ -49,11 +51,13 @@ Future<bool?> showAppConfirm(
 }
 
 /// iOS 风格信息框：标题 + 任意内容 + 一个「知道了」按钮。
+///
+/// [child] 只在需要放置富内容（列表、输入框等）时传；纯文字用 [message] 即可。
 Future<void> showAppInfo(
   BuildContext context, {
   required String title,
   String? message,
-  required Widget child,
+  Widget? child,
   String dismissLabel = '知道了',
 }) {
   return _showAppDialogBase<void>(

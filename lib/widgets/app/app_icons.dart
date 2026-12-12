@@ -53,6 +53,7 @@ static const IconData settingsGear = Icons.settings_outlined;
   static const IconData info = Icons.info_outline_rounded;
   static const IconData calendar = Icons.event_outlined;
   static const IconData place = Icons.place_outlined;
+  static const IconData help = Icons.help_outline_rounded;
 }
 
 /// 活动类型 → 图标。
@@ -62,6 +63,7 @@ IconData activityIcon(String entityType) {
     'activity_photo' => AppIcons.camera,
     'activity_food' => AppIcons.food,
     'activity_gear' => AppIcons.gear,
+    'activity_other' => AppIcons.help,
     _ => AppIcons.mountain,
   };
 }

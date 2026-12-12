@@ -8,6 +8,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../widgets/app/app_button.dart';
+import '../widgets/app/app_dialog.dart';
 import '../widgets/app/app_icons.dart';
 import '../widgets/app/geo_picker_sheet.dart';
 import 'circle_feed_widget.dart';
@@ -65,26 +66,14 @@ class _CircleSettingsPageState extends State<CircleSettingsPage> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('${isChange ? '换到' : '加入'}${circle.label}？'),
-        content: Text(
-          isChange
-              ? '换圈后 30 天内不能再改，确定要换到${circle.label}吗？'
-              : '入圈后 30 天内不能换圈。之后可以在城市圈与雪场圈之间自由切换浏览范围。',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('再想想'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(isChange ? '换圈' : '入圈'),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirm(
+      context,
+      title: '${isChange ? '换到' : '加入'}${circle.label}？',
+      message: isChange
+          ? '换圈后 30 天内不能再改，确定要换到${circle.label}吗？'
+          : '入圈后 30 天内不能换圈。之后可以在城市圈与雪场圈之间自由切换浏览范围。',
+      cancelLabel: '再想想',
+      confirmLabel: isChange ? '换圈' : '入圈',
     );
     if (confirmed != true || !mounted) return;
 

@@ -50,6 +50,12 @@ class _ActivityTypePicker extends StatelessWidget {
       description: '收板之后，吃顿热的',
       icon: AppIcons.food,
     ),
+    _ActivityKind(
+      entityType: 'activity_other',
+      label: '约啥',
+      description: '想约点啥呢？',
+      icon: AppIcons.help,
+    ),
   ];
 
   @override

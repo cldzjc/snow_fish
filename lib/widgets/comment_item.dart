@@ -8,6 +8,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/time_utils.dart';
 import 'app/app_avatar.dart';
+import 'app/app_dialog.dart';
 import 'app/app_icons.dart';
 import 'app/app_sheet.dart';
 import '../utils/error_text.dart';
@@ -161,22 +162,12 @@ class _CommentItemState extends State<CommentItem> {
   }
 
   Future<void> _delete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('删除评论'),
-        content: const Text('删除后不可恢复，确定继续吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirm(
+      context,
+      title: '删除评论',
+      message: '删除后不可恢复，确定继续吗？',
+      confirmLabel: '删除',
+      destructive: true,
     );
     if (confirmed != true) return;
     try {

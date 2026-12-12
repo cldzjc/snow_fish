@@ -9,6 +9,7 @@ import '../theme/app_typography.dart';
 import '../services/entity_service.dart';
 import '../services/moderation_service.dart';
 import '../utils/time_utils.dart';
+import '../widgets/app/app_dialog.dart';
 import '../widgets/app/app_icons.dart';
 import '../widgets/app/app_state_views.dart';
 import 'login_page.dart';
@@ -89,7 +90,7 @@ class _NotificationsPageState extends State<NotificationsPage>
   /// 只更新角标数字，不重新拉整页列表。
   Future<void> _refreshUnreadOnly() => refreshNotificationUnread();
 
-  Future<void> _load() async {
+  Future<void> _load({bool showSkeleton = true}) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) {
       if (!mounted) return;
@@ -101,10 +102,13 @@ class _NotificationsPageState extends State<NotificationsPage>
       notificationUnreadCount.value = 0;
       return;
     }
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    // 下拉刷新保留现有列表，只有首次加载才显示骨架。
+    if (showSkeleton) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final rows = await _client
           .from('notifications')
@@ -179,7 +183,7 @@ class _NotificationsPageState extends State<NotificationsPage>
     try {
       await _client.rpc('mark_all_notifications_read');
       notificationUnreadCount.value = 0;
-      await _load();
+      await _load(showSkeleton: false);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -196,7 +200,7 @@ class _NotificationsPageState extends State<NotificationsPage>
       context,
       MaterialPageRoute(builder: (_) => PostDetailPage(postId: entityId)),
     );
-    if (mounted) await _load();
+    if (mounted) await _load(showSkeleton: false);
   }
 
   /// 发起者处理活动申请。
@@ -206,7 +210,7 @@ class _NotificationsPageState extends State<NotificationsPage>
     try {
       await EntityService().respondActivityRequest(requestId, accept: accept);
       await _markRead(item);
-      await _load();
+      await _load(showSkeleton: false);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -228,17 +232,12 @@ class _NotificationsPageState extends State<NotificationsPage>
     try {
       final phone = await EntityService().activityContact(requestId);
       if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('申请人的手机号'),
-          content: SelectableText(phone),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('知道了'),
-            ),
-          ],
+      await showAppInfo(
+        context,
+        title: '申请人的手机号',
+        child: SelectableText(
+          phone,
+          style: AppText.title.copyWith(color: context.colors.ink),
         ),
       );
     } catch (e) {
@@ -283,7 +282,7 @@ class _NotificationsPageState extends State<NotificationsPage>
     if (_error != null) return AppStateView.error(onRetry: _load);
     if (_items.isEmpty) {
       return RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: () => _load(showSkeleton: false),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 92),
@@ -300,7 +299,7 @@ class _NotificationsPageState extends State<NotificationsPage>
       );
     }
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () => _load(showSkeleton: false),
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 92),
@@ -382,7 +381,7 @@ class _NotificationsPageState extends State<NotificationsPage>
       context,
       MaterialPageRoute(builder: (_) => ProfilePage(userId: userId)),
     );
-    if (mounted) await _load();
+    if (mounted) await _load(showSkeleton: false);
   }
 
   Future<void> _dismissRisk(Map<String, dynamic> item) async {
@@ -407,22 +406,12 @@ class _NotificationsPageState extends State<NotificationsPage>
   }
 
   Future<void> _banFromRisk(Map<String, dynamic> item, String userId) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('封禁这个账号？'),
-        content: const Text('封禁后对方无法发布内容、评论和参与活动，已有内容会被隐藏。解封可恢复。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('封禁'),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirm(
+      context,
+      title: '封禁这个账号？',
+      message: '封禁后对方无法发布内容、评论和参与活动，已有内容会被隐藏。解封可恢复。',
+      confirmLabel: '封禁',
+      destructive: true,
     );
     if (confirmed != true || !mounted) return;
     try {

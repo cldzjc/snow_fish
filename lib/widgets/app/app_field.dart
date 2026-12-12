@@ -207,14 +207,17 @@ class _AppTextFieldState extends State<AppTextField>
   }
 
   /// 0 → 0：四段快速左右摆，幅度线性衰减。
-  static double _shakeDx(double t) {
-    if (t <= 0 || t >= 1) return 0;
-    final cycles = 4 * t;
-    final index = cycles.floor();
-    final phase = cycles - index;
-    final direction = index.isEven ? 1.0 : -1.0;
-    return 4 * (1 - t) * direction * (1 - phase);
-  }
+  static double _shakeDx(double t) => _shakeOffset(t);
+}
+
+/// 0 → 0：四段快速左右摆，幅度线性衰减。
+double _shakeOffset(double t) {
+  if (t <= 0 || t >= 1) return 0;
+  final cycles = 4 * t;
+  final index = cycles.floor();
+  final phase = cycles - index;
+  final direction = index.isEven ? 1.0 : -1.0;
+  return 4 * (1 - t) * direction * (1 - phase);
 }
 
 /// 从下方滑入、错误消失后自动收起的提示行。
@@ -244,9 +247,125 @@ class _ErrorHint extends StatelessWidget {
   }
 }
 
+/// 点选型字段：外观和 [AppTextField] 完全一致（浮动标签 + 细边框），
+/// 只是内容由面板选择而不是键盘输入。
+class AppPickerField extends StatefulWidget {
+  const AppPickerField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.hint,
+    required this.onTap,
+    this.errorText,
+    this.enabled = true,
+  });
+
+  final String label;
+  final String value;
+  final String hint;
+  final VoidCallback onTap;
+  final String? errorText;
+  final bool enabled;
+
+  @override
+  State<AppPickerField> createState() => _AppPickerFieldState();
+}
+
+class _AppPickerFieldState extends State<AppPickerField>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shake = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+
+  @override
+  void didUpdateWidget(covariant AppPickerField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final hadError = (oldWidget.errorText ?? '').isNotEmpty;
+    final hasError = (widget.errorText ?? '').isNotEmpty;
+    if (hasError && !hadError) _shake.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final hasError = (widget.errorText ?? '').isNotEmpty;
+    final borderColor = hasError ? colors.danger : colors.line;
+    final labelStyle = AppText.caption.copyWith(
+      color: hasError ? colors.danger : colors.muted,
+    );
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      borderSide: BorderSide(color: borderColor),
+    );
+    final empty = widget.value.trim().isEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AnimatedBuilder(
+          animation: _shake,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(_shakeOffset(_shake.value), 0),
+            child: child,
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            onTap: widget.enabled ? widget.onTap : null,
+            child: InputDecorator(
+              isEmpty: empty,
+              decoration: InputDecoration(
+                labelText: widget.label,
+                labelStyle: labelStyle,
+                floatingLabelStyle: labelStyle,
+                border: border,
+                enabledBorder: border,
+                focusedBorder: border,
+                disabledBorder: border,
+                errorBorder: border,
+                focusedErrorBorder: border,
+                errorStyle: const TextStyle(height: 0, fontSize: 0),
+                errorText: hasError ? '' : null,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 14,
+                ),
+                suffixIcon: Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 20,
+                  color: widget.enabled ? colors.muted : colors.line,
+                ),
+                suffixIconConstraints: const BoxConstraints(
+                  minWidth: 36,
+                  minHeight: 36,
+                ),
+              ),
+              child: Text(
+                empty ? widget.hint : widget.value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.body.copyWith(
+                  color: empty ? colors.muted : colors.ink,
+                ),
+              ),
+            ),
+          ),
+        ),
+        _ErrorHint(text: widget.errorText),
+      ],
+    );
+  }
+}
+
 /// 下拉选项。
-class AppOption<T> {
-  const AppOption(this.value, this.label);
+class AppOption<T> {  const AppOption(this.value, this.label);
 
   final T value;
   final String label;

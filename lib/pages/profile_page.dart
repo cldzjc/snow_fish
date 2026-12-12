@@ -9,6 +9,7 @@ import '../models/user_profile.dart';
 import '../services/entity_service.dart';
 import '../services/moderation_service.dart';
 import '../services/my_profile_store.dart';
+import '../services/profile_cache.dart';
 import '../services/profile_sync_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -65,7 +66,15 @@ class _ProfilePageState extends State<ProfilePage>
   void initState() {
     super.initState();
     MyProfileStore.changedTick.addListener(_onProfileChanged);
-    _load();
+    // 上次进来时拿到的资料先顶上，避免每次进主页都闪一下骨架屏。
+    final cached = _targetUserId == null
+        ? null
+        : ProfileCache.get(_targetUserId!);
+    if (cached != null) {
+      _profile = UserProfile.fromJson(Map<String, dynamic>.from(cached));
+      _loading = false;
+    }
+    _load(showSkeleton: _profile == null);
   }
 
   @override
@@ -78,26 +87,36 @@ class _ProfilePageState extends State<ProfilePage>
   /// 自己的资料在别处被改过（例如首页切换了常驻地点），这里补齐。
   void _onProfileChanged() {
     if (!mounted || !_isOwn) return;
-    _load();
+    _load(showSkeleton: false);
   }
 
   @override
   void didUpdateWidget(covariant ProfilePage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.userId != widget.userId) _load();
+    if (oldWidget.userId != widget.userId) {
+      _profile = null;
+      _posts = <BaseEntity>[];
+      _load();
+    }
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool showSkeleton = true}) async {
     final userId = _targetUserId;
     if (userId == null) {
       if (!mounted) return;
       setState(() => _loading = false);
       return;
     }
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    // 下拉刷新时不把已有内容换成骨架屏：那是「像把缓存清了重载」的观感来源。
+    // 只有首次进入（或换了用户）才显示骨架。
+    if (showSkeleton) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    } else {
+      setState(() => _error = null);
+    }
     try {
       if (_isOwn) {
         await ProfileSyncService().ensureCurrentProfile();
@@ -122,6 +141,12 @@ class _ProfilePageState extends State<ProfilePage>
         _posts = posts;
         _loading = false;
       });
+      // 顺手写进共享缓存，别的页面也能立刻用上这份资料。
+      if (profileRow != null) {
+        ProfileCache.prime({
+          userId: Map<String, dynamic>.from(profileRow),
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -146,7 +171,7 @@ class _ProfilePageState extends State<ProfilePage>
       context,
       MaterialPageRoute(builder: (_) => const EditProfilePage()),
     );
-    if (updated == true) await _load();
+    if (updated == true) await _load(showSkeleton: false);
   }
 
   Future<void> _blockUser() async {
@@ -398,7 +423,7 @@ class _ProfilePageState extends State<ProfilePage>
   /// 「帖子」栏：直接是完整的帖子卡片（含作者行）。
   Widget _buildPostsTab() {
     return RefreshIndicator(
-      onRefresh: _load,
+      onRefresh: () => _load(showSkeleton: false),
       child: ListView(
         padding: const EdgeInsets.only(bottom: 100),
         children: [

@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/base_entity.dart';
 import '../services/entity_service.dart';
+import '../widgets/app/app_dialog.dart';
 import '../widgets/app/app_icons.dart';
 import '../widgets/app/app_state_views.dart';
 import '../widgets/post_card_list.dart';
@@ -64,22 +65,12 @@ class _MyPostsPageState extends State<MyPostsPage> {
   }
 
   Future<void> _delete(BaseEntity item) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('删除帖子'),
-        content: const Text('删除后不可恢复，评论与媒体会一并移除。确定继续吗？'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('删除'),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirm(
+      context,
+      title: '删除帖子',
+      message: '删除后不可恢复，评论与媒体会一并移除。确定继续吗？',
+      confirmLabel: '删除',
+      destructive: true,
     );
     if (confirmed != true) return;
     try {

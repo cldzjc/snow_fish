@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/base_entity.dart';
 import '../models/refresh_result.dart';
 import '../services/entity_service.dart';
 import '../services/feed_cache.dart';
-import '../constants/geo.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
@@ -37,6 +35,7 @@ class ActivityListWidgetState extends State<ActivityListWidget>
     AppOption<String>('ski', '约滑'),
     AppOption<String>('photo', '约拍'),
     AppOption<String>('food', '约饭'),
+    AppOption<String>('other', '约啥'),
   ];
 
   final EntityService _entityService = EntityService();
@@ -276,6 +275,9 @@ class _ActivityRow extends StatelessWidget {
 }
 
 /// 地点筛选按钮：外观和下拉框一致，点击打开两级面板。
+///
+/// 之前用浅灰底 + 灰字，看起来像「已禁用」的控件，用户不敢点。
+/// 改成白底 + 细边框 + 深色文字，让它明确像一个可点的筛选器。
 class _PlaceFilterButton extends StatelessWidget {
   const _PlaceFilterButton({
     required this.label,
@@ -290,30 +292,48 @@ class _PlaceFilterButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return InkWell(
+    return Material(
+      color: colors.paper,
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      onTap: onTap,
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-        decoration: BoxDecoration(
-          color: colors.soft,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.bodySmall.copyWith(
-                  color: active ? colors.ink : colors.muted,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        onTap: onTap,
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: Border.all(
+              color: active ? colors.ink : colors.line,
+              width: active ? 1.2 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                AppIcons.place,
+                size: 15,
+                color: active ? colors.ink : colors.muted,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.bodySmall.copyWith(
+                    color: colors.ink,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                  ),
                 ),
               ),
-            ),
-            Icon(AppIcons.chevron, size: 16, color: colors.muted),
-          ],
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 18,
+                color: colors.muted,
+              ),
+            ],
+          ),
         ),
       ),
     );

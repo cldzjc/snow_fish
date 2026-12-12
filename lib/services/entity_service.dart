@@ -166,18 +166,23 @@ class EntityService {
       // 老活动只记到省份，新活动记到区县，用前缀匹配两种都能命中。
       query = query.like('extra_data->>region_id', '$regionId%');
     }
-    if (resortId != null && resortId.isNotEmpty) {
-      query = query.filter('extra_data->>resort_id', 'eq', resortId);
-    }
     if (activityType != null && activityType.isNotEmpty) {
       query = query.filter('extra_data->>activity_type', 'eq', activityType);
     }
     final response = await query.limit(200);
     final now = DateTime.now();
-    final items = (response as List)
+    var items = (response as List)
         .map((item) => BaseEntity.fromJson(item as Map<String, dynamic>))
         .where((item) => isActivityOpen(item, now))
         .toList();
+    if (resortId != null && resortId.isNotEmpty) {
+      // 约饭 / 约啥只标到区县，没有雪场。按雪场筛的时候把它们一起算进来，
+      // 否则「太舞的饭局」会被过滤掉，看起来像是筛坏了。
+      items = items.where((item) {
+        final value = item.extraData['resort_id']?.toString().trim() ?? '';
+        return value.isEmpty || value == resortId;
+      }).toList();
+    }
     items.sort((a, b) {
       final left = activityStartAt(a);
       final right = activityStartAt(b);
@@ -195,6 +200,7 @@ class EntityService {
     'activity_photo',
     'activity_food',
     'activity_gear',
+    'activity_other',
   ];
 
   /// 活动开始时间，未填时为 null。
@@ -221,12 +227,7 @@ class EntityService {
         .from('entities')
         .select('*, media(*)')
         .eq('user_id', uid)
-        .inFilter('entity_type', const [
-          'activity_ski',
-          'activity_photo',
-          'activity_food',
-          'activity_gear',
-        ])
+        .inFilter('entity_type', activityEntityTypes)
         .order('created_at', ascending: false);
     return (response as List)
         .map((item) => BaseEntity.fromJson(item as Map<String, dynamic>))

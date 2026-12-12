@@ -242,34 +242,85 @@ Future<String?> showResortSheet(
   String? selected,
   bool allowNone = false,
 }) {
+  return showOptionSearchSheet(
+    context,
+    title: '选择雪场',
+    hint: '输入雪场名，例如 富龙',
+    options: options,
+    selected: selected,
+    allowNone: allowNone,
+    noneLabel: '暂不指定雪场',
+  );
+}
+
+/// 通用「搜索 + 单选」面板。
+Future<String?> showOptionSearchSheet(
+  BuildContext context, {
+  required String title,
+  required String hint,
+  required List<String> options,
+  String? selected,
+  bool allowNone = false,
+  String noneLabel = '暂不指定',
+  String Function(String value)? subtitleOf,
+}) {
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _ResortSheet(
+    builder: (_) => _OptionSearchSheet(
+      title: title,
+      hint: hint,
       options: options,
       selected: selected,
       allowNone: allowNone,
+      noneLabel: noneLabel,
+      subtitleOf: subtitleOf,
     ),
   );
 }
 
-class _ResortSheet extends StatefulWidget {
-  const _ResortSheet({
+/// 区县搜索面板：约饭 / 约啥这类活动只精确到区县，不需要挑雪场。
+Future<String?> showDistrictSheet(
+  BuildContext context, {
+  String? selected,
+}) {
+  return showOptionSearchSheet(
+    context,
+    title: '选择区县',
+    hint: '输入区县，例如 崇礼',
+    options: <String>[
+      for (final item in GeoRepository.instance.districtPaths) item.path,
+    ],
+    selected: selected,
+    subtitleOf: (value) => regionLeaf(value),
+  );
+}
+
+class _OptionSearchSheet extends StatefulWidget {
+  const _OptionSearchSheet({
+    required this.title,
+    required this.hint,
     required this.options,
     required this.selected,
     required this.allowNone,
+    required this.noneLabel,
+    this.subtitleOf,
   });
 
+  final String title;
+  final String hint;
   final List<String> options;
   final String? selected;
   final bool allowNone;
+  final String noneLabel;
+  final String Function(String value)? subtitleOf;
 
   @override
-  State<_ResortSheet> createState() => _ResortSheetState();
+  State<_OptionSearchSheet> createState() => _OptionSearchSheetState();
 }
 
-class _ResortSheetState extends State<_ResortSheet> {
+class _OptionSearchSheetState extends State<_OptionSearchSheet> {
   final TextEditingController _search = TextEditingController();
   String _keyword = '';
 
@@ -291,8 +342,9 @@ class _ResortSheetState extends State<_ResortSheet> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final items = _filtered;
+    final subtitleOf = widget.subtitleOf;
     return SheetShell(
-      title: '选择雪场',
+      title: widget.title,
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * 0.62,
         child: Column(
@@ -306,7 +358,7 @@ class _ResortSheetState extends State<_ResortSheet> {
               ),
               child: AppTextField(
                 controller: _search,
-                hint: '输入雪场名，例如 富龙',
+                hint: widget.hint,
                 onChanged: (value) => setState(() => _keyword = value),
               ),
             ),
@@ -330,7 +382,7 @@ class _ResortSheetState extends State<_ResortSheet> {
                           return ListTile(
                             contentPadding: EdgeInsets.zero,
                             title: Text(
-                              '暂不指定雪场',
+                              widget.noneLabel,
                               style: AppText.body.copyWith(color: colors.muted),
                             ),
                             onTap: () => Navigator.of(context).pop(''),
@@ -338,14 +390,23 @@ class _ResortSheetState extends State<_ResortSheet> {
                         }
                         final name = items[index - (widget.allowNone ? 1 : 0)];
                         final active = name == widget.selected;
+                        final sub = subtitleOf?.call(name) ?? '';
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(
                             name,
-                            style: AppText.body.copyWith(
-                              color: active ? colors.ink : colors.ink,
-                            ),
+                            style: AppText.body.copyWith(color: colors.ink),
                           ),
+                          subtitle: sub.isEmpty || sub == name
+                              ? null
+                              : Text(
+                                  sub,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.bodySmall.copyWith(
+                                    color: colors.muted,
+                                  ),
+                                ),
                           trailing: active
                               ? Icon(
                                   AppIcons.check,
@@ -364,6 +425,7 @@ class _ResortSheetState extends State<_ResortSheet> {
     );
   }
 }
+
 
 /// 苹果风格的日期时间轮盘：只允许「现在 ~ 一年后」。
 Future<DateTime?> showDateTimeSheet(
@@ -618,80 +680,120 @@ class _PlaceFilterSheetState extends State<_PlaceFilterSheet> {
     final colors = context.colors;
     return SheetShell(
       title: '按地点筛选',
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.55,
-        child: Row(
-          children: [
-            SizedBox(
-              width: 132,
-              child: ListView(
-                children: [
-                  _PlaceTile(
-                    label: '全部区县',
-                    active: _region.isEmpty,
-                    onTap: () => setState(() {
-                      _region = '';
-                      _resort = '';
-                    }),
-                  ),
-                  for (final item in _districts)
-                    _PlaceTile(
-                      label: item.district,
-                      active: item.path == _region,
-                      onTap: () => setState(() {
-                        _region = item.path;
-                        _resort = '';
-                      }),
-                    ),
-                ],
-              ),
-            ),
-            VerticalDivider(color: colors.line, width: 1),
-            Expanded(
-              child: _region.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpace.xl),
-                        child: Text(
-                          '先选一个区县，再挑雪场',
-                          textAlign: TextAlign.center,
-                          style: AppText.bodySmall.copyWith(
-                            color: colors.muted,
-                          ),
-                        ),
+      child: Column(
+        children: [
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.5,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 132,
+                  child: ListView(
+                    children: [
+                      _PlaceTile(
+                        label: '全部区县',
+                        active: _region.isEmpty,
+                        onTap: () => setState(() {
+                          _region = '';
+                          _resort = '';
+                        }),
                       ),
-                    )
-                  : _resorts.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpace.xl),
-                        child: Text(
-                          '这个区县还没有收录雪场',
-                          textAlign: TextAlign.center,
-                          style: AppText.bodySmall.copyWith(
-                            color: colors.muted,
-                          ),
-                        ),
-                      ),
-                    )
-                  : ListView(
-                      children: [
+                      for (final item in _districts)
                         _PlaceTile(
-                          label: '全部雪场',
-                          active: _resort.isEmpty,
-                          onTap: () => setState(() => _resort = ''),
+                          label: item.district,
+                          active: item.path == _region,
+                          onTap: () => setState(() {
+                            _region = item.path;
+                            _resort = '';
+                          }),
                         ),
-                        for (final item in _resorts)
-                          _PlaceTile(
-                            label: item,
-                            active: item == _resort,
-                            onTap: () => setState(() => _resort = item),
+                    ],
+                  ),
+                ),
+                VerticalDivider(color: colors.line, width: 1),
+                Expanded(
+                  child: _region.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpace.xl),
+                            child: Text(
+                              '先选一个区县，再挑雪场',
+                              textAlign: TextAlign.center,
+                              style: AppText.bodySmall.copyWith(
+                                color: colors.muted,
+                              ),
+                            ),
                           ),
-                      ],
-                    ),
+                        )
+                      : _resorts.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpace.xl),
+                            child: Text(
+                              '这个区县还没有收录雪场',
+                              textAlign: TextAlign.center,
+                              style: AppText.bodySmall.copyWith(
+                                color: colors.muted,
+                              ),
+                            ),
+                          ),
+                        )
+                      : ListView(
+                          children: [
+                            _PlaceTile(
+                              label: '全部雪场',
+                              active: _resort.isEmpty,
+                              onTap: () => setState(() => _resort = ''),
+                            ),
+                            for (final item in _resorts)
+                              _PlaceTile(
+                                label: item,
+                                active: item == _resort,
+                                onTap: () => setState(() => _resort = item),
+                              ),
+                          ],
+                        ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          // 之前这里没有确认键，选完只能关掉面板、结果全丢——
+          // 表现为「选了地点但列表没反应」，用户以为筛选坏了。
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.lg,
+              AppSpace.md,
+              AppSpace.lg,
+              AppSpace.lg,
+            ),
+            child: Row(
+              children: [
+                TextButton(
+                  onPressed: _region.isEmpty && _resort.isEmpty
+                      ? null
+                      : () => setState(() {
+                          _region = '';
+                          _resort = '';
+                        }),
+                  child: Text(
+                    '重置',
+                    style: AppText.button.copyWith(color: colors.muted),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: AppButton(
+                    label: '确定',
+                    expand: true,
+                    onPressed: () => Navigator.of(
+                      context,
+                    ).pop(ActivityPlaceFilter(region: _region, resort: _resort)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

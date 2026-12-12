@@ -66,6 +66,29 @@ class _PublishPostPageState extends State<PublishPostPage> {
   bool _submitted = false;
   Map<String, dynamic>? _profile;
 
+  /// 约饭 / 约啥这类活动只到区县，不需要精确到雪场。
+  /// 逼着用户给一顿饭挑一条雪道，是之前的体验漏洞。
+  static const Set<String> _areaLevelTypes = <String>{
+    'activity_food',
+    'activity_other',
+  };
+
+  bool get _areaOnly => _areaLevelTypes.contains(_entityType);
+
+  /// 地点一栏当前显示什么。
+  String get _locationValue {
+    if (_areaOnly) {
+      return _region.isEmpty ? '' : regionLeaf(_region);
+    }
+    return _resort;
+  }
+
+  String? get _maxError {
+    final value = int.tryParse(_maxController.text.trim());
+    if (value == null || value < 1) return '请填写最多参与人数';
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -180,6 +203,7 @@ class _PublishPostPageState extends State<PublishPostPage> {
       'activity_photo' => '发起约拍',
       'activity_food' => '发起约饭',
       'activity_gear' => '发起约装备',
+      'activity_other' => '约啥',
       _ => '发起活动',
     };
   }
@@ -194,7 +218,16 @@ class _PublishPostPageState extends State<PublishPostPage> {
         '${two(local.hour)}:${two(local.minute)}';
   }
 
-  Future<void> _pickResort() async {
+  Future<void> _pickLocation() async {
+    if (_areaOnly) {
+      final picked = await showDistrictSheet(
+        context,
+        selected: _region.isEmpty ? null : _region,
+      );
+      if (picked == null || picked.isEmpty) return;
+      setState(() => _region = picked);
+      return;
+    }
     final picked = await showResortSheet(
       context,
       // 一次列出全部雪场，输入关键字就地筛选。
@@ -207,6 +240,11 @@ class _PublishPostPageState extends State<PublishPostPage> {
       // 区县由雪场反查，展示与筛选都用这份数据。
       _region = GeoRepository.instance.districtPathOfResort(picked) ?? _region;
     });
+  }
+
+  String? get _locationError {
+    if (_areaOnly) return _region.isEmpty ? '请选择区县' : null;
+    return _resort.isEmpty ? '请选择雪场' : null;
   }
 
   Future<void> _pickStartAt() async {
@@ -250,11 +288,16 @@ class _PublishPostPageState extends State<PublishPostPage> {
 
     Map<String, dynamic>? extraData;
     if (_isActivity) {
-      if (_resort.trim().isEmpty) {
-        _toast('请选择活动雪场');
+      // 一次性把字段级错误全亮出来（输入框自己会抖一下），
+      // 比一个接一个弹 toast 快得多。
+      setState(() => _submitted = true);
+      if (_locationError != null) {
+        _toast(_locationError!);
         return;
       }
-      final region = GeoRepository.instance.districtPathOfResort(_resort);
+      final region = _areaOnly
+          ? _region.trim()
+          : GeoRepository.instance.districtPathOfResort(_resort);
       if (region == null || region.isEmpty) {
         _toast('没有找到这个雪场所属的区县');
         return;
@@ -291,7 +334,12 @@ class _PublishPostPageState extends State<PublishPostPage> {
       );
       base['activity_type'] = _entityType.replaceFirst('activity_', '');
       base['region_id'] = region;
-      base['resort_id'] = _resort.trim();
+      // 区县级活动没有雪场，留着空串会让「按雪场筛选」永远匹配不到。
+      if (_resort.trim().isEmpty) {
+        base.remove('resort_id');
+      } else {
+        base['resort_id'] = _resort.trim();
+      }
       base['start_at'] = _startAt!.toUtc().toIso8601String();
       base.remove('join_deadline');
       base['max_participants'] = maxValue;
@@ -494,37 +542,30 @@ class _PublishPostPageState extends State<PublishPostPage> {
             const SizedBox(height: AppSpace.xl),
             Text('活动信息', style: AppText.title.copyWith(color: colors.ink)),
             const SizedBox(height: AppSpace.lg),
-            AppField(
-              label: '活动雪场',
-              requiredMark: true,
-              note: '输入关键字自动筛选',
-              child: _PickerTile(
-                value: _resort,
-                hint: '搜索并选择雪场',
-                onTap: _pickResort,
-              ),
+            AppPickerField(
+              label: _areaOnly ? '活动地点' : '活动雪场',
+              value: _locationValue,
+              hint: _areaOnly ? '选择区县' : '选择雪场',
+              errorText: _submitted ? _locationError : null,
+              onTap: _pickLocation,
             ),
             const SizedBox(height: AppSpace.lg),
-            AppField(
+            AppPickerField(
               label: '开始时间',
-              requiredMark: true,
-              child: _PickerTile(
-                value: _startAt == null
-                    ? ''
-                    : _prettyTime(_startAt!.toIso8601String()),
-                hint: '选择开始时间',
-                onTap: _pickStartAt,
-              ),
+              value: _startAt == null
+                  ? ''
+                  : _prettyTime(_startAt!.toIso8601String()),
+              hint: '选择开始时间',
+              errorText: _submitted && _startAt == null ? '请选择开始时间' : null,
+              onTap: _pickStartAt,
             ),
             const SizedBox(height: AppSpace.lg),
-            AppField(
+            AppTextField(
+              controller: _maxController,
               label: '最多参与人数',
-              requiredMark: true,
-              child: AppTextField(
-                controller: _maxController,
-                hint: '例如 3',
-                keyboardType: TextInputType.number,
-              ),
+              hint: '例如 3',
+              keyboardType: TextInputType.number,
+              errorText: _submitted && _maxError != null ? _maxError : null,
             ),
           ],
           const SizedBox(height: AppSpace.xxl),
@@ -745,53 +786,6 @@ class _PickedTile extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// 表单里的「点击选择」字段：只显示结果，不提供键盘输入。
-class _PickerTile extends StatelessWidget {
-  const _PickerTile({
-    required this.value,
-    required this.hint,
-    required this.onTap,
-  });
-
-  final String value;
-  final String hint;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final filled = value.trim().isNotEmpty;
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      onTap: onTap,
-      child: Container(
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-        alignment: Alignment.centerLeft,
-        decoration: BoxDecoration(
-          color: colors.soft,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                filled ? value : hint,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.body.copyWith(
-                  color: filled ? colors.ink : colors.muted,
-                ),
-              ),
-            ),
-            Icon(AppIcons.chevron, size: 18, color: colors.muted),
-          ],
-        ),
-      ),
     );
   }
 }

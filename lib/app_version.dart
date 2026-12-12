@@ -3,7 +3,7 @@
 /// 每次发布到 Cloudflare 前手动递增：
 ///   1.0.1 → 1.0.2（修 bug）→ 1.1.0（加功能）→ 2.0.0（大改）
 /// 只允许追加，不要回退已发布过的编号。
-const String appVersion = '2.4.1';
+const String appVersion = '2.5.0';
 
 /// 本次版本包含的主要变更，便于对照线上是否为预期版本。
-const String appVersionNote = '内置中文字体；移除多余启动遮罩';
+const String appVersionNote = '地点筛选可确认；新增约啥；表单浮动标签统一；刷新不再闪骨架屏';
