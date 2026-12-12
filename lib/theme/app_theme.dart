@@ -51,6 +51,11 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      // 内置的思源黑体简体子集：让中文不依赖 Google 的字体 CDN。
+      // Flutter Web 默认会用 fonts.gstatic.com 拉 Noto Sans SC 分片，
+      // 国内访问不到时中文会变成空白或方框。字体文件见 assets/fonts。
+      fontFamily: 'NotoSansSC',
+      fontFamilyFallback: const ['NotoSansSC', 'PingFang SC', 'Microsoft YaHei'],
       colorScheme: scheme,
       scaffoldBackgroundColor: c.paper,
       canvasColor: c.paper,

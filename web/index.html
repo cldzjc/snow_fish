@@ -48,12 +48,59 @@
 </head>
 <body>
   <!--
+    启动画面：Flutter 引擎就绪前先显示品牌标识。
+    引擎要下载 main.dart.js + CanvasKit（合计约 3.4MB），在国内网络上可能要几秒，
+    这段时间原本是一片白，看起来像「打不开」。这里用纯 HTML/CSS 先画一个 logo，
+    Flutter 首帧绘制后由下面那段脚本淡出移除。
+  -->
+  <div id="skneo-boot">
+    <div class="skneo-boot__mark" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="52" height="52" fill="none" stroke="#171717"
+           stroke-width="2.6" stroke-linecap="round">
+        <path d="M24 8v32M10.1 16l27.8 16M37.9 16L10.1 32" />
+      </svg>
+    </div>
+    <div class="skneo-boot__name">skneo</div>
+  </div>
+  <style>
+    #skneo-boot {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: #ffffff;
+      z-index: 9999;
+      transition: opacity 260ms ease;
+    }
+    #skneo-boot.is-done { opacity: 0; pointer-events: none; }
+    .skneo-boot__mark { animation: skneo-fade 1.4s ease-in-out infinite; }
+    .skneo-boot__name {
+      font: 600 17px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0.04em;
+      color: #171717;
+      opacity: 0.82;
+    }
+    @keyframes skneo-fade {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 1; }
+    }
+    @media (prefers-color-scheme: dark) {
+      #skneo-boot { background: #101010; }
+      .skneo-boot__name { color: #f5f5f5; }
+      #skneo-boot svg { stroke: #f5f5f5; }
+    }
+  </style>
+
+  <!--
     清理历史遗留的 Service Worker。
     早期版本用 Flutter 默认的 offline-first 策略，把 index.html 和
     flutter_bootstrap.js 一起预缓存了，于是发版后页面永远读到旧入口，
     用户被永久卡在老版本（这也是「部署成功但界面没变」的真正原因）。
     这里只在「本机已经存在注册」时才注册清理用替身：它不含 fetch 监听、
-    不拦截任何请求，安装后立即接管并清空所有旧缓存。
+    不拦截任何请求，安装后清空所有旧缓存。
     全新访客不会注册任何 Service Worker。
   -->
   <script>
@@ -74,5 +121,35 @@
     })();
   </script>
   <script src="flutter_bootstrap.js" async></script>
+  <script>
+    // Flutter 首帧画出来后移除启动画面。
+    (function () {
+      var boot = document.getElementById('skneo-boot');
+      if (!boot) return;
+      function hide() {
+        if (!boot || boot.classList.contains('is-done')) return;
+        boot.classList.add('is-done');
+        setTimeout(function () {
+          if (boot && boot.parentNode) boot.parentNode.removeChild(boot);
+        }, 320);
+      }
+      var tries = 0;
+      var timer = setInterval(function () {
+        tries += 1;
+        if (document.querySelector('flt-glass-pane, flt-scene-host')) {
+          clearInterval(timer);
+          requestAnimationFrame(function () {
+            requestAnimationFrame(hide);
+          });
+          return;
+        }
+        // 兜底：最多等 30 秒，避免脚本出错时一直盖住页面。
+        if (tries > 600) {
+          clearInterval(timer);
+          hide();
+        }
+      }, 50);
+    })();
+  </script>
 </body>
 </html>
