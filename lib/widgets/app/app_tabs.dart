@@ -42,28 +42,33 @@ class AppTabs extends StatelessWidget {
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
+                      // 文字略微上移，给底部的指示条留出呼吸空间，
+                      // 否则 15px 的字压在线上会显得很挤。
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Text(
-                          tabs[i],
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.label.copyWith(
-                            fontSize: 15,
-                            fontWeight: i == index
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: i == index ? colors.ink : colors.muted,
+                        padding: const EdgeInsets.only(bottom: 7),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Text(
+                            tabs[i],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.label.copyWith(
+                              fontSize: 15,
+                              fontWeight: i == index
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: i == index ? colors.ink : colors.muted,
+                            ),
                           ),
                         ),
                       ),
                       Positioned(
-                        bottom: 0,
+                        bottom: 1,
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 200),
                           curve: Curves.easeOutCubic,
                           height: 3,
-                          width: i == index ? 28 : 0,
+                          width: i == index ? 26 : 0,
                           decoration: BoxDecoration(
                             color: colors.ink,
                             borderRadius: BorderRadius.circular(999),

@@ -228,6 +228,9 @@ class _HomePageState extends State<HomePage>
     );
   }
 
+  /// 用户入口：头像在上、名称在右下角小字，主次分明。
+  ///
+  /// 原来是头像与名字左右并排，两者一样高、一样抢眼，看起来分不清主次。
   Widget _buildUserChip() {
     final colors = context.colors;
     final loggedIn = Supabase.instance.client.auth.currentUser != null;
@@ -243,25 +246,28 @@ class _HomePageState extends State<HomePage>
           button: true,
           label: loggedIn ? '$name 的主页' : '登录',
           child: InkWell(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(12),
             onTap: loggedIn ? _openMyProfile : _openLogin,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: Row(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  AppAvatar(url: avatarUrl, size: 30),
-                  const SizedBox(width: 6),
+                  AppAvatar(url: avatarUrl, size: 36),
+                  const SizedBox(height: 1),
                   ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 58),
+                    constraints: const BoxConstraints(maxWidth: 64),
                     child: Text(
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
                       style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: colors.ink,
+                        fontSize: 10,
+                        height: 1.1,
+                        fontWeight: FontWeight.w500,
+                        color: colors.muted,
                       ),
                     ),
                   ),

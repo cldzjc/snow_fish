@@ -13,14 +13,9 @@ import '../utils/time_utils.dart';
 import 'app/app_avatar.dart';
 import 'app/app_icons.dart';
 import 'app/app_sheet.dart';
+import 'app/like_burst_button.dart';
 import 'app/media_strip.dart';
 import 'app/status_chip.dart';
-
-/// 名称、地点、时间之间的「·」分隔，字号跟随 meta 保持一致。
-TextSpan _metaDotSpan(AppColors colors) => TextSpan(
-  text: ' · ',
-  style: AppText.meta.copyWith(color: colors.muted),
-);
 
 /// 全站统一的帖子卡片。
 ///
@@ -195,36 +190,44 @@ class PostCard extends StatelessWidget {
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: onOpenProfile,
-                    // 姓名 / 地点 / 时间排一行，像 X 的「名字 @handle · 时间」。
-                    // 地点以前在卡片右上角，太抢眼又没信息量，降到作者名后面。
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          if (displayName != null)
-                            TextSpan(
-                              text: displayName,
-                              style: AppText.title.copyWith(color: colors.ink),
-                            ),
-                          if (_regionLabel.isNotEmpty) ...[
-                            if (displayName != null) _metaDotSpan(colors),
-                            TextSpan(
-                              text: _regionLabel,
-                              style: AppText.meta.copyWith(
-                                color: colors.muted,
+                    // 名称和时间一行、地点单独一行，和帖子详情页一致。
+                    // 原来四样东西挤在同一行，手机上极易被截断。
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            if (displayName != null)
+                              Flexible(
+                                child: Text(
+                                  displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.title.copyWith(
+                                    color: colors.ink,
+                                  ),
+                                ),
                               ),
+                            if (displayName != null)
+                              const SizedBox(width: AppSpace.sm),
+                            Text(
+                              TimeUtils.formatRelativeTime(post.createdAt),
+                              style: AppText.meta.copyWith(color: colors.muted),
                             ),
                           ],
-                          _metaDotSpan(colors),
-                          TextSpan(
-                            text: TimeUtils.formatRelativeTime(
-                              post.createdAt,
-                            ),
+                        ),
+                        if (_regionLabel.isNotEmpty) ...[
+                          const SizedBox(height: 1),
+                          Text(
+                            _regionLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppText.meta.copyWith(color: colors.muted),
                           ),
                         ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      ],
                     ),
                   ),
                 ),
@@ -319,18 +322,16 @@ class PostCard extends StatelessWidget {
             ),
           ],
           if (showActions) ...[
-            const SizedBox(height: AppSpace.xs),
+            const SizedBox(height: AppSpace.sm),
             Row(
               children: [
                 if (onToggleLike != null)
-                  _CardAction(
-                    icon: liked ? AppIcons.heartFilled : AppIcons.heart,
-                    semanticsLabel: '点赞',
-                    count: likeCount > 0 ? '$likeCount' : null,
-                    active: liked,
+                  LikeBurstButton(
+                    liked: liked,
+                    count: likeCount,
                     onTap: onToggleLike!,
                   ),
-                if (onToggleLike != null) const SizedBox(width: AppSpace.md),
+                if (onToggleLike != null) const SizedBox(width: AppSpace.lg),
                 if (showCommentAction)
                   _CardAction(
                     icon: AppIcons.comment,
@@ -341,7 +342,7 @@ class PostCard extends StatelessWidget {
                     onTap: onOpenDetail,
                   ),
                 if (showShare) ...[
-                  const SizedBox(width: AppSpace.md),
+                  const SizedBox(width: AppSpace.lg),
                   _CardAction(
                     icon: AppIcons.share,
                     semanticsLabel: '分享',
@@ -363,37 +364,34 @@ class _CardAction extends StatelessWidget {
     required this.semanticsLabel,
     required this.onTap,
     this.count,
-    this.active = false,
   });
 
   final IconData icon;
   final String semanticsLabel;
   final String? count;
   final VoidCallback? onTap;
-  final bool active;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final color = active ? colors.danger : colors.muted;
     return Semantics(
       button: onTap != null,
       label: semanticsLabel,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: InkResponse(
+        radius: 22,
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 6,
-            vertical: AppSpace.sm,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 18, color: color),
+              Icon(icon, size: 19, color: colors.muted),
               if (count != null) ...[
                 const SizedBox(width: 4),
-                Text(count!, style: AppText.bodySmall.copyWith(color: color)),
+                Text(
+                  count!,
+                  style: AppText.bodySmall.copyWith(color: colors.muted),
+                ),
               ],
             ],
           ),

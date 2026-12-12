@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../services/entity_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
-import '../theme/app_typography.dart';
 import 'app/app_icons.dart';
+import 'app/like_burst_button.dart';
 import '../utils/error_text.dart';
 
 /// 详情页操作栏：点赞 / 收藏 / 分享。
@@ -119,30 +119,20 @@ class _PostActionBarState extends State<PostActionBar> {
     final colors = context.colors;
     return Row(
       children: [
-        _IconAction(
-          icon: _liked ? AppIcons.heartFilled : AppIcons.heart,
-          color: _liked ? colors.danger : colors.muted,
-          semanticLabel: _liked ? '取消点赞' : '点赞',
+        LikeBurstButton(
+          liked: _liked,
+          count: _likeCount,
           onTap: _toggleLike,
+          iconSize: 20,
         ),
-        if (_likeCount > 0)
-          Padding(
-            padding: const EdgeInsets.only(left: 3),
-            child: Text(
-              '$_likeCount',
-              style: AppText.bodySmall.copyWith(
-                color: _liked ? colors.danger : colors.muted,
-              ),
-            ),
-          ),
-        const SizedBox(width: AppSpace.md),
+        const SizedBox(width: AppSpace.lg),
         _IconAction(
           icon: _favorite ? AppIcons.bookmarkFilled : AppIcons.bookmark,
           color: _favorite ? colors.ink : colors.muted,
           semanticLabel: _favorite ? '取消收藏' : '收藏',
           onTap: _toggleFavorite,
         ),
-        const SizedBox(width: AppSpace.md),
+        const SizedBox(width: AppSpace.lg),
         _IconAction(
           icon: AppIcons.share,
           color: colors.muted,
