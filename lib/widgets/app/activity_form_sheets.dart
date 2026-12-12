@@ -281,10 +281,7 @@ Future<String?> showOptionSearchSheet(
 }
 
 /// 区县搜索面板：约饭 / 约啥这类活动只精确到区县，不需要挑雪场。
-Future<String?> showDistrictSheet(
-  BuildContext context, {
-  String? selected,
-}) {
+Future<String?> showDistrictSheet(BuildContext context, {String? selected}) {
   return showOptionSearchSheet(
     context,
     title: '选择区县',
@@ -426,7 +423,6 @@ class _OptionSearchSheetState extends State<_OptionSearchSheet> {
   }
 }
 
-
 /// 苹果风格的日期时间轮盘：只允许「现在 ~ 一年后」。
 Future<DateTime?> showDateTimeSheet(
   BuildContext context, {
@@ -457,7 +453,20 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
   late int _hour;
   late int _minute;
 
-  static const List<int> _minuteSteps = <int>[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+  static const List<int> _minuteSteps = <int>[
+    0,
+    5,
+    10,
+    15,
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+  ];
 
   List<DateTime> _buildDays() {
     final today = DateTime(_now.year, _now.month, _now.day);
@@ -472,11 +481,15 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
   void initState() {
     super.initState();
     final seed = widget.initial ?? _now.add(const Duration(hours: 2));
-    final safe = seed.isBefore(_now) ? _now.add(const Duration(hours: 1)) : seed;
+    final safe = seed.isBefore(_now)
+        ? _now.add(const Duration(hours: 1))
+        : seed;
     final day = DateTime(safe.year, safe.month, safe.day);
     final index = _days.indexWhere(
       (item) =>
-          item.year == day.year && item.month == day.month && item.day == day.day,
+          item.year == day.year &&
+          item.month == day.month &&
+          item.day == day.day,
     );
     _dayIndex = index < 0 ? 0 : index;
     _hour = safe.hour;
@@ -499,8 +512,7 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
   }
 
   /// 今天时只给出现在之后的小时，避免选出过去时间。
-  List<int> get _hours =>
-      _isToday
+  List<int> get _hours => _isToday
       ? List<int>.generate(24 - _now.hour, (index) => _now.hour + index)
       : List<int>.generate(24, (index) => index);
 
@@ -552,7 +564,9 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
                   child: CupertinoPicker(
                     itemExtent: 36,
                     scrollController: FixedExtentScrollController(
-                      initialItem: hours.indexOf(_hour).clamp(0, hours.length - 1),
+                      initialItem: hours
+                          .indexOf(_hour)
+                          .clamp(0, hours.length - 1),
                     ),
                     onSelectedItemChanged: (index) =>
                         setState(() => _hour = hours[index]),
@@ -604,9 +618,9 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
                 final value = _value;
                 final now = DateTime.now();
                 if (!value.isAfter(now)) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('请选择晚于现在的时间')),
-                  );
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(const SnackBar(content: Text('请选择晚于现在的时间')));
                   return;
                 }
                 Navigator.of(context).pop(value);
@@ -680,120 +694,124 @@ class _PlaceFilterSheetState extends State<_PlaceFilterSheet> {
     final colors = context.colors;
     return SheetShell(
       title: '按地点筛选',
-      child: Column(
-        children: [
-          SizedBox(
-            height: MediaQuery.sizeOf(context).height * 0.5,
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 132,
-                  child: ListView(
-                    children: [
-                      _PlaceTile(
-                        label: '全部区县',
-                        active: _region.isEmpty,
-                        onTap: () => setState(() {
-                          _region = '';
-                          _resort = '';
-                        }),
-                      ),
-                      for (final item in _districts)
+      child: SizedBox(
+        // 固定一个面板高度：列表吃满剩余空间，确定键钉在底部，
+        // 不要靠内容自然撑开，否则面板会占满整屏、下面留一大片空白。
+        height: MediaQuery.sizeOf(context).height * 0.58,
+        child: Column(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 132,
+                    child: ListView(
+                      children: [
                         _PlaceTile(
-                          label: item.district,
-                          active: item.path == _region,
+                          label: '全部区县',
+                          active: _region.isEmpty,
                           onTap: () => setState(() {
-                            _region = item.path;
+                            _region = '';
                             _resort = '';
                           }),
                         ),
-                    ],
+                        for (final item in _districts)
+                          _PlaceTile(
+                            label: item.district,
+                            active: item.path == _region,
+                            onTap: () => setState(() {
+                              _region = item.path;
+                              _resort = '';
+                            }),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                VerticalDivider(color: colors.line, width: 1),
-                Expanded(
-                  child: _region.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpace.xl),
-                            child: Text(
-                              '先选一个区县，再挑雪场',
-                              textAlign: TextAlign.center,
-                              style: AppText.bodySmall.copyWith(
-                                color: colors.muted,
+                  VerticalDivider(color: colors.line, width: 1),
+                  Expanded(
+                    child: _region.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpace.xl),
+                              child: Text(
+                                '先选一个区县，再挑雪场',
+                                textAlign: TextAlign.center,
+                                style: AppText.bodySmall.copyWith(
+                                  color: colors.muted,
+                                ),
                               ),
                             ),
-                          ),
-                        )
-                      : _resorts.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpace.xl),
-                            child: Text(
-                              '这个区县还没有收录雪场',
-                              textAlign: TextAlign.center,
-                              style: AppText.bodySmall.copyWith(
-                                color: colors.muted,
+                          )
+                        : _resorts.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpace.xl),
+                              child: Text(
+                                '这个区县还没有收录雪场',
+                                textAlign: TextAlign.center,
+                                style: AppText.bodySmall.copyWith(
+                                  color: colors.muted,
+                                ),
                               ),
                             ),
-                          ),
-                        )
-                      : ListView(
-                          children: [
-                            _PlaceTile(
-                              label: '全部雪场',
-                              active: _resort.isEmpty,
-                              onTap: () => setState(() => _resort = ''),
-                            ),
-                            for (final item in _resorts)
+                          )
+                        : ListView(
+                            children: [
                               _PlaceTile(
-                                label: item,
-                                active: item == _resort,
-                                onTap: () => setState(() => _resort = item),
+                                label: '全部雪场',
+                                active: _resort.isEmpty,
+                                onTap: () => setState(() => _resort = ''),
                               ),
-                          ],
-                        ),
-                ),
-              ],
-            ),
-          ),
-          // 之前这里没有确认键，选完只能关掉面板、结果全丢——
-          // 表现为「选了地点但列表没反应」，用户以为筛选坏了。
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.lg,
-              AppSpace.md,
-              AppSpace.lg,
-              AppSpace.lg,
-            ),
-            child: Row(
-              children: [
-                TextButton(
-                  onPressed: _region.isEmpty && _resort.isEmpty
-                      ? null
-                      : () => setState(() {
-                          _region = '';
-                          _resort = '';
-                        }),
-                  child: Text(
-                    '重置',
-                    style: AppText.button.copyWith(color: colors.muted),
+                              for (final item in _resorts)
+                                _PlaceTile(
+                                  label: item,
+                                  active: item == _resort,
+                                  onTap: () => setState(() => _resort = item),
+                                ),
+                            ],
+                          ),
                   ),
-                ),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: AppButton(
-                    label: '确定',
-                    expand: true,
-                    onPressed: () => Navigator.of(
-                      context,
-                    ).pop(ActivityPlaceFilter(region: _region, resort: _resort)),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+            // 之前这里没有确认键，选完只能关掉面板、结果全丢——
+            // 表现为「选了地点但列表没反应」，用户以为筛选坏了。
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.lg,
+                AppSpace.md,
+                AppSpace.lg,
+                AppSpace.lg,
+              ),
+              child: Row(
+                children: [
+                  TextButton(
+                    onPressed: _region.isEmpty && _resort.isEmpty
+                        ? null
+                        : () => setState(() {
+                            _region = '';
+                            _resort = '';
+                          }),
+                    child: Text(
+                      '重置',
+                      style: AppText.button.copyWith(color: colors.muted),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: AppButton(
+                      label: '确定',
+                      expand: true,
+                      onPressed: () => Navigator.of(context).pop(
+                        ActivityPlaceFilter(region: _region, resort: _resort),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
