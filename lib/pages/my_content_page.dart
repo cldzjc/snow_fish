@@ -22,9 +22,12 @@ import '../utils/error_text.dart';
 enum MyContentKind { comments, favorites, activities }
 
 class MyContentPage extends StatefulWidget {
-  const MyContentPage({super.key, required this.kind});
+  const MyContentPage({super.key, required this.kind, this.embedded = false});
 
   final MyContentKind kind;
+
+  /// true 时不带自己的 Scaffold / AppBar，直接嵌进个人主页的 Tab 里。
+  final bool embedded;
 
   String get title => switch (kind) {
     MyContentKind.comments => '我的评论',
@@ -239,19 +242,21 @@ class _MyContentPageState extends State<MyContentPage> {
 
   @override
   Widget build(BuildContext context) {
+    final content = Column(
+      children: [
+        if (widget.kind == MyContentKind.activities)
+          AppTabs(
+            tabs: const ['我发起的', '我参与的', '已结束'],
+            index: _activityTab,
+            onChanged: (index) => setState(() => _activityTab = index),
+          ),
+        Expanded(child: _buildBody()),
+      ],
+    );
+    if (widget.embedded) return content;
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
-      body: Column(
-        children: [
-          if (widget.kind == MyContentKind.activities)
-            AppTabs(
-              tabs: const ['我发起的', '我参与的', '已结束'],
-              index: _activityTab,
-              onChanged: (index) => setState(() => _activityTab = index),
-            ),
-          Expanded(child: _buildBody()),
-        ],
-      ),
+      body: content,
     );
   }
 
