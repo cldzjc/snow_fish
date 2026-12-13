@@ -36,9 +36,15 @@ import 'video_player_page.dart';
 import '../utils/error_text.dart';
 
 class PostDetailPage extends StatefulWidget {
-  const PostDetailPage({super.key, required this.postId});
+  const PostDetailPage({super.key, required this.postId, this.highlightCommentId});
 
   final String postId;
+
+  /// 从消息中心点进来时带上：跳到详情页后自动滚到这条评论并高亮。
+  ///
+  /// 评论可能挂在某个父评论下面（回复），所以按 id 找不到时会退化成
+  /// 「只进详情页不定位」，不让用户卡在一个跳转失败的提示上。
+  final String? highlightCommentId;
 
   @override
   State<PostDetailPage> createState() => _PostDetailPageState();
@@ -74,6 +80,11 @@ class _PostDetailPageState extends State<PostDetailPage> {
   Map<String, dynamic>? _myRequest;
 
   bool _deleting = false;
+
+  /// 定位评论用的锚点：每条评论一个 GlobalKey，滚动到它需要真实 context。
+  final Map<String, GlobalKey> _commentKeys = <String, GlobalKey>{};
+  final ScrollController _scroll = ScrollController();
+  bool _scrolledToComment = false;
 
   bool get _isOwn =>
       _post != null &&
@@ -198,6 +209,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
         _comments = comments;
         _loadingComments = false;
       });
+      _scheduleScrollToComment();
     } catch (e) {
       debugPrint('加载评论失败: $e');
       if (!mounted) return;
@@ -206,6 +218,24 @@ class _PostDetailPageState extends State<PostDetailPage> {
         _commentsError = true;
       });
     }
+  }
+
+  /// 评论渲染完再滚，否则目标还没布局、ensureVisible 拿不到位置。
+  void _scheduleScrollToComment() {
+    final target = widget.highlightCommentId;
+    if (target == null || target.isEmpty || _scrolledToComment) return;
+    _scrolledToComment = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final key = _commentKeys[target];
+      final context = key?.currentContext;
+      if (context == null) return;
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.15,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+      );
+    });
   }
 
   int get _commentTotal {
@@ -583,6 +613,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     final avatarUrl = _authorProfile?['avatar_url'] as String?;
 
     return ListView(
+      controller: _scroll,
       padding: const EdgeInsets.fromLTRB(
         AppSpace.xl,
         AppSpace.md,
@@ -729,18 +760,34 @@ class _PostDetailPageState extends State<PostDetailPage> {
             ),
           )
         else
-          for (final comment in _comments)
-            CommentItem(
-              key: ValueKey(comment.id),
-              comment: comment,
-              onReplyPressed: () => _writeComment(replyTo: comment),
-              onDeleted: (_) => _loadComments(),
-              onChanged: _loadComments,
-              onAuthorTap: _openProfile,
-              onReportPressed: () =>
-                  _report(targetType: 'comment', targetId: comment.id),
-            ),
+          for (final comment in _comments) _keyedComment(comment),
       ],
+    );
+  }
+
+  /// 给每条顶层评论挂一个稳定的 GlobalKey，供消息中心跳转时定位。
+  ///
+  /// 回复渲染在父评论内部，所以目标若是回复，锚点用父评论——
+  /// 滚动到父评论时回复就在正下方；高亮由 CommentItem 往下透传。
+  Widget _keyedComment(CommentModel comment) {
+    final target = widget.highlightCommentId;
+    final isTarget = target != null &&
+        (comment.id == target ||
+            comment.replies.any((reply) => reply.id == target));
+    final key = _commentKeys.putIfAbsent(comment.id, () => GlobalKey());
+    return KeyedSubtree(
+      key: key,
+      child: CommentItem(
+        comment: comment,
+        highlighted: isTarget && comment.id == target,
+        highlightReplyId: target,
+        onReplyPressed: () => _writeComment(replyTo: comment),
+        onDeleted: (_) => _loadComments(),
+        onChanged: _loadComments,
+        onAuthorTap: _openProfile,
+        onReportPressed: () =>
+            _report(targetType: 'comment', targetId: comment.id),
+      ),
     );
   }
 

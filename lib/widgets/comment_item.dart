@@ -24,6 +24,8 @@ class CommentItem extends StatefulWidget {
     this.onChanged,
     this.onAuthorTap,
     this.onReportPressed,
+    this.highlighted = false,
+    this.highlightReplyId,
   });
 
   final CommentModel comment;
@@ -33,6 +35,12 @@ class CommentItem extends StatefulWidget {
   final VoidCallback? onChanged;
   final ValueChanged<String>? onAuthorTap;
   final VoidCallback? onReportPressed;
+
+  /// 从消息中心点进来时，被定位的那条会短暂高亮，避免用户找不到。
+  final bool highlighted;
+
+  /// 目标是这条评论下的某条回复时，把它透传给子级做高亮。
+  final String? highlightReplyId;
 
   @override
   State<CommentItem> createState() => _CommentItemState();
@@ -188,7 +196,8 @@ class _CommentItemState extends State<CommentItem> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
       padding: EdgeInsets.fromLTRB(
         widget.isReply ? AppSpace.xxl + AppSpace.lg : AppSpace.lg,
         AppSpace.lg,
@@ -196,6 +205,8 @@ class _CommentItemState extends State<CommentItem> {
         AppSpace.md,
       ),
       decoration: BoxDecoration(
+        // 不能用 color + decoration 同时给（Container 会断言失败），统一放装饰里。
+        color: widget.highlighted ? colors.soft : Colors.transparent,
         border: Border(
           bottom: BorderSide(
             color: widget.isReply ? Colors.transparent : colors.line,
@@ -309,6 +320,7 @@ class _CommentItemState extends State<CommentItem> {
                       key: ValueKey(reply.id),
                       comment: reply,
                       isReply: true,
+                      highlighted: reply.id == widget.highlightReplyId,
                       onReplyPressed: widget.onReplyPressed,
                       onDeleted: widget.onDeleted,
                       onChanged: widget.onChanged,

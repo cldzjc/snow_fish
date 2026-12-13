@@ -3,19 +3,22 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/notification_group.dart';
+import '../services/entity_service.dart';
+import '../services/moderation_service.dart';
+import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
-import '../services/entity_service.dart';
-import '../services/moderation_service.dart';
-import '../utils/time_utils.dart';
+import '../utils/error_text.dart';
+import '../widgets/app/notification_tile.dart';
 import '../widgets/app/app_dialog.dart';
 import '../widgets/app/app_icons.dart';
 import '../widgets/app/app_state_views.dart';
+import '../widgets/app/app_tabs.dart';
 import 'login_page.dart';
 import 'post_detail_page.dart';
 import 'profile_page.dart';
-import '../utils/error_text.dart';
 
 /// 底部导航红点监听的未读数量。
 final ValueNotifier<int> notificationUnreadCount = ValueNotifier<int>(0);
@@ -24,14 +27,15 @@ final ValueNotifier<int> notificationUnreadCount = ValueNotifier<int>(0);
 ///
 /// 底部导航切到通知页、或 App 回到前台时调用，保证角标是新的。
 Future<void> refreshNotificationUnread() async {
-  final client = Supabase.instance.client;
-  if (client.auth.currentUser == null) {
+  if (Supabase.instance.client.auth.currentUser == null) {
     notificationUnreadCount.value = 0;
     return;
   }
   try {
-    final unread = await client.rpc('get_notification_unread_count');
-    final count = unread is int ? unread : (unread as num?)?.toInt() ?? 0;
+    final unread = await Supabase.instance.client.rpc(
+      'get_notification_unread_count',
+    );
+    final count = unread is num ? unread.toInt() : 0;
     if (count != notificationUnreadCount.value) {
       notificationUnreadCount.value = count;
     }
@@ -48,87 +52,183 @@ class NotificationsPage extends StatefulWidget {
 }
 
 class _NotificationsPageState extends State<NotificationsPage>
-    with AutomaticKeepAliveClientMixin {
-  static const int _pageSize = 50;
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(
+    length: NotificationCategory.values.length,
+    vsync: this,
+  );
 
-  final SupabaseClient _client = Supabase.instance.client;
-  final Set<String> _markedLocally = <String>{};
-
-  List<Map<String, dynamic>> _items = <Map<String, dynamic>>[];
-  Set<String> _pendingRequests = <String>{};
-  bool _loading = true;
-  String? _error;
-
-  @override
-  bool get wantKeepAlive => true;
+  /// 每个分类各有一份列表，AppBar 的「全部已读」要作用在当前分类上。
+  late final List<GlobalKey<_CategoryFeedState>> _feedKeys = List<
+      GlobalKey<_CategoryFeedState>>.generate(
+    NotificationCategory.values.length,
+    (_) => GlobalKey<_CategoryFeedState>(),
+  );
 
   /// 未读角标的后台刷新：定时 + 回到前台。
   ///
-  /// 原来只在 initState 里算一次，整个会话都不会再更新，
-  /// 用户逛着逛着收到新消息，底部铃铛一直是旧的。
+  /// 不做实时推送，靠这两个时机保证用户逛着逛着铃铛不会一直是旧数字。
   Timer? _unreadTimer;
   late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    refreshNotificationUnread();
     _unreadTimer = Timer.periodic(
       const Duration(seconds: 60),
-      (_) => _refreshUnreadOnly(),
+      (_) => refreshNotificationUnread(),
     );
-    _lifecycle = AppLifecycleListener(onResume: _refreshUnreadOnly);
+    _lifecycle = AppLifecycleListener(onResume: refreshNotificationUnread);
   }
 
   @override
   void dispose() {
     _unreadTimer?.cancel();
     _lifecycle.dispose();
+    _tabs.dispose();
     super.dispose();
   }
 
-  /// 只更新角标数字，不重新拉整页列表。
-  Future<void> _refreshUnreadOnly() => refreshNotificationUnread();
+  Future<void> _markCurrentCategoryRead() async {
+    final state = _feedKeys[_tabs.index].currentState;
+    await state?.markAllRead();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final loggedIn = Supabase.instance.client.auth.currentUser != null;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('消息'),
+        actions: [
+          if (loggedIn)
+            TextButton(
+              onPressed: _markCurrentCategoryRead,
+              child: Text(
+                '全部已读',
+                style: AppText.bodySmall.copyWith(color: colors.muted),
+              ),
+            ),
+        ],
+      ),
+      body: loggedIn
+          ? Column(
+              children: [
+                Container(
+                  color: colors.paper,
+                  child: AppTabs(
+                    tabs: NotificationCategory.values
+                        .map((category) => category.label)
+                        .toList(growable: false),
+                    index: _tabs.index,
+                    onChanged: (index) => setState(() => _tabs.index = index),
+                    height: 42,
+                  ),
+                ),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabs,
+                    children: [
+                      for (var i = 0; i < NotificationCategory.values.length; i++)
+                        _CategoryFeed(
+                          key: _feedKeys[i],
+                          category: NotificationCategory.values[i],
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          : AppStateView.login(
+              onLogin: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginPage()),
+              ),
+            ),
+    );
+  }
+}
+
+/// 单个分类下的消息流：独立分页、独立下拉刷新，切换 Tab 不重新加载。
+class _CategoryFeed extends StatefulWidget {
+  const _CategoryFeed({super.key, required this.category});
+
+  final NotificationCategory category;
+
+  @override
+  State<_CategoryFeed> createState() => _CategoryFeedState();
+}
+
+class _CategoryFeedState extends State<_CategoryFeed>
+    with AutomaticKeepAliveClientMixin {
+  static const int _pageSize = 20;
+
+  final ScrollController _scroll = ScrollController();
+
+  final List<NotificationGroup> _items = <NotificationGroup>[];
+  final Set<String> _readLocally = <String>{};
+  Set<String> _pendingRequests = <String>{};
+  bool _loading = true;
+  bool _loadingMore = false;
+  bool _hasMore = true;
+  String? _error;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    final position = _scroll.position;
+    if (position.pixels >= position.maxScrollExtent - 240) {
+      _loadMore();
+    }
+  }
+
+  bool _isUnread(NotificationGroup item) =>
+      item.unread && !_readLocally.contains(item.groupKey);
 
   Future<void> _load({bool showSkeleton = true}) async {
-    final userId = _client.auth.currentUser?.id;
-    if (userId == null) {
-      if (!mounted) return;
-      setState(() {
-        _items = <Map<String, dynamic>>[];
-        _loading = false;
-        _error = null;
-      });
-      notificationUnreadCount.value = 0;
-      return;
-    }
-    // 下拉刷新保留现有列表，只有首次加载才显示骨架。
+    // 下拉刷新保留现有内容，只有首次加载才显示骨架。
     if (showSkeleton) {
       setState(() {
         _loading = true;
         _error = null;
       });
+    } else {
+      setState(() => _error = null);
     }
     try {
-      final rows = await _client
-          .from('notifications')
-          .select()
-          .eq('recipient_id', userId)
-          .order('created_at', ascending: false)
-          .limit(_pageSize);
-      final unread = await _client.rpc('get_notification_unread_count');
-      if (!mounted) return;
-      final pending = await _loadPendingRequests(rows as List);
+      final items = await NotificationService.fetchPage(
+        category: widget.category,
+        limit: _pageSize,
+      );
       if (!mounted) return;
       setState(() {
-        _items = List<Map<String, dynamic>>.from(rows);
-        _pendingRequests = pending;
-        _markedLocally.clear();
+        _items
+          ..clear()
+          ..addAll(items);
+        _hasMore = items.length >= _pageSize;
         _loading = false;
+        _readLocally.clear();
       });
-      notificationUnreadCount.value = unread is int
-          ? unread
-          : (unread as num?)?.toInt() ?? 0;
+      await _loadPending(items);
+      await refreshNotificationUnread();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -138,97 +238,130 @@ class _NotificationsPageState extends State<NotificationsPage>
     }
   }
 
-  bool _isUnread(Map<String, dynamic> item) =>
-      item['read_at'] == null && !_markedLocally.contains(item['id']);
-
-  /// 哪些活动申请还没被处理（决定通知里是否显示操作按钮）。
-  Future<Set<String>> _loadPendingRequests(List<dynamic> rows) async {
-    final ids = rows
-        .where((row) => row['notification_type'] == 'activity_request')
-        .map((row) => row['request_id'] as String?)
-        .whereType<String>()
-        .toSet();
-    if (ids.isEmpty) return <String>{};
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore || _loading) return;
+    setState(() => _loadingMore = true);
     try {
-      final result = await _client
-          .from('activity_requests')
-          .select('id')
-          .inFilter('id', ids.toList())
-          .eq('status', 'pending');
-      return (result as List)
-          .map((row) => row['id'] as String)
-          .toSet();
+      final more = await NotificationService.fetchPage(
+        category: widget.category,
+        limit: _pageSize,
+        offset: _items.length,
+      );
+      if (!mounted) return;
+      final existing = _items.map((item) => item.groupKey).toSet();
+      final fresh = more
+          .where((item) => !existing.contains(item.groupKey))
+          .toList(growable: false);
+      setState(() {
+        _items.addAll(fresh);
+        // 去重后没有新增说明已经到底了，避免一直转圈。
+        _hasMore = more.length >= _pageSize && fresh.isNotEmpty;
+        _loadingMore = false;
+      });
+      await _loadPending(fresh);
     } catch (_) {
-      return <String>{};
+      if (mounted) setState(() => _loadingMore = false);
     }
   }
 
-  Future<void> _markRead(Map<String, dynamic> item) async {
-    if (!_isUnread(item)) return;
-    try {
-      await _client.rpc(
-        'mark_notification_read',
-        params: {'p_notification_id': item['id']},
-      );
-      if (!mounted) return;
-      setState(() => _markedLocally.add(item['id'] as String));
-      final next = notificationUnreadCount.value - 1;
-      notificationUnreadCount.value = next < 0 ? 0 : next;
-    } catch (_) {
-      // 标记失败不阻断后续跳转。
+  /// 活动申请是否还待处理（决定是否显示同意/婉拒按钮）。
+  Future<void> _loadPending(List<NotificationGroup> items) async {
+    final ids = items
+        .map((item) => item.requestId)
+        .whereType<String>()
+        .toList(growable: false);
+    if (ids.isEmpty) {
+      if (mounted && _pendingRequests.isNotEmpty) {
+        setState(() => _pendingRequests = <String>{});
+      }
+      return;
     }
+    final pending = await NotificationService.pendingRequestIds(ids);
+    if (!mounted) return;
+    setState(() => _pendingRequests = pending);
+  }
+
+  Future<void> _markRead(NotificationGroup item) async {
+    if (!_isUnread(item)) return;
+    // 先本地置灰，避免网络慢时点了还显示未读。
+    setState(() => _readLocally.add(item.groupKey));
+    final next = notificationUnreadCount.value - item.ids.length;
+    notificationUnreadCount.value = next < 0 ? 0 : next;
+    try {
+      await NotificationService.markRead(item.ids);
+    } catch (_) {
+      // 标记失败不阻断跳转，下次刷新会重新算。
+    }
+    await refreshNotificationUnread();
   }
 
   Future<void> _markAllRead() async {
     try {
-      await _client.rpc('mark_all_notifications_read');
-      notificationUnreadCount.value = 0;
+      await NotificationService.markAllRead(category: widget.category);
       await _load(showSkeleton: false);
+      await refreshNotificationUnread();
+      if (mounted) _toast('已全部标为已读');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e, fallback: '操作失败'))),
-      );
+      _toast(friendlyError(e, fallback: '操作失败'));
     }
   }
 
-  Future<void> _handleTap(Map<String, dynamic> item) async {
+  /// 供页面顶部「全部已读」按钮调用。
+  Future<void> markAllRead() async {
+    await _markAllRead();
+  }
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _open(NotificationGroup item) async {
+    if (!item.targetAlive || item.entityId == null) {
+      // 内容没了也要给出明确说法，不能让用户点了没反应。
+      await _markRead(item);
+      if (!mounted) return;
+      _toast(
+        item.isCommentLike || item.isComment || item.isReply
+            ? '这条内容已被删除或隐藏'
+            : '目标内容已不可见',
+      );
+      return;
+    }
     await _markRead(item);
-    final entityId = item['entity_id'] as String?;
-    if (!mounted || entityId == null) return;
+    if (!mounted) return;
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => PostDetailPage(postId: entityId)),
+      MaterialPageRoute(
+        builder: (_) => PostDetailPage(
+          postId: item.entityId!,
+          highlightCommentId: item.commentId,
+        ),
+      ),
     );
     if (mounted) await _load(showSkeleton: false);
   }
 
-  /// 发起者处理活动申请。
-  Future<void> _respondRequest(Map<String, dynamic> item, bool accept) async {
-    final requestId = item['request_id'] as String?;
-    if (requestId == null || requestId.isEmpty) return;
+  Future<void> _respondRequest(NotificationGroup item, bool accept) async {
+    final requestId = item.requestId;
+    if (requestId == null) return;
     try {
       await EntityService().respondActivityRequest(requestId, accept: accept);
       await _markRead(item);
       await _load(showSkeleton: false);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(accept ? '已同意，对方会收到通知' : '已婉拒，对方会收到通知'),
-        ),
-      );
+      _toast(accept ? '已同意，对方会收到通知' : '已婉拒，对方会收到通知');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e, fallback: '操作失败'))),
-      );
+      _toast(friendlyError(e, fallback: '操作失败'));
     }
   }
 
-  /// 发起者查看申请人手机号。
-  Future<void> _showApplicantPhone(Map<String, dynamic> item) async {
-    final requestId = item['request_id'] as String?;
-    if (requestId == null || requestId.isEmpty) return;
+  Future<void> _showApplicantPhone(NotificationGroup item) async {
+    final requestId = item.requestId;
+    if (requestId == null) return;
     try {
       final phone = await EntityService().activityContact(requestId);
       if (!mounted) return;
@@ -242,91 +375,93 @@ class _NotificationsPageState extends State<NotificationsPage>
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e, fallback: '暂时拿不到手机号'))),
-      );
+      _toast(friendlyError(e, fallback: '暂时拿不到手机号'));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final colors = context.colors;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('通知'),
-        actions: [
-          TextButton(
-            onPressed: _items.isEmpty ? null : _markAllRead,
-            child: Text(
-              '全部已读',
-              style: AppText.bodySmall.copyWith(color: colors.muted),
-            ),
-          ),
-        ],
-      ),
-      body: _buildBody(),
-    );
-  }
 
-  Widget _buildBody() {
     if (_loading) return const AppLoadingSkeleton(rows: 3);
-    if (_client.auth.currentUser == null) {
-      return AppStateView.login(
-        onLogin: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const LoginPage()),
-        ),
-      );
-    }
     if (_error != null) return AppStateView.error(onRetry: _load);
+
     if (_items.isEmpty) {
       return RefreshIndicator(
         onRefresh: () => _load(showSkeleton: false),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 92),
-          children: const [
-            _PushUnavailableBanner(),
-            SizedBox(height: 96),
+          children: [
+            if (widget.category == NotificationCategory.all)
+              const _PushUnavailableBanner(),
+            const SizedBox(height: 72),
             AppStateView(
               icon: AppIcons.bell,
-              title: '暂时没有通知',
-              description: '有人点赞、评论或回复你时，会出现在这里。',
+              title: widget.category == NotificationCategory.all
+                  ? '暂时没有消息'
+                  : '这个分类还没有消息',
+              description: widget.category == NotificationCategory.interaction
+                  ? '有人点赞、评论或回复你时，会出现在这里。'
+                  : '有新消息时会在这里提醒你。',
             ),
           ],
         ),
       );
     }
+
+    final headerCount = widget.category == NotificationCategory.all ? 1 : 0;
+
     return RefreshIndicator(
       onRefresh: () => _load(showSkeleton: false),
       child: ListView.builder(
+        controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 92),
-        // 顶部多一条常驻横幅，告诉用户为什么收不到站外推送。
-        itemCount: _items.length + 1,
+        itemCount: headerCount + _items.length + (_hasMore ? 1 : 0),
         itemBuilder: (context, index) {
-          if (index == 0) return const _PushUnavailableBanner();
-          final item = _items[index - 1];
-          return _NotificationRow(
+          if (index < headerCount) return const _PushUnavailableBanner();
+          final itemIndex = index - headerCount;
+          if (itemIndex >= _items.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpace.xxl),
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            );
+          }
+          final item = _items[itemIndex];
+          return NotificationTile(
             item: item,
             unread: _isUnread(item),
-            onTap: () => _handleTap(item),
-            actions: _buildRequestActions(item) ?? _buildRiskActions(item),
+            onTap: () => _open(item),
+            onOpenActor: item.actors.isEmpty
+                ? null
+                : () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ProfilePage(userId: item.actors.first.id),
+                    ),
+                  ),
+            actions: _buildActions(item),
           );
         },
       ),
     );
   }
 
-  /// 活动申请通知里的三个操作。
-  Widget? _buildRequestActions(Map<String, dynamic> item) {
-    if (item['notification_type'] != 'activity_request') return null;
-    final requestId = item['request_id'] as String?;
-    if (requestId == null || !_pendingRequests.contains(requestId)) return null;
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.sm),
-      child: Wrap(
+  /// 活动申请 / 风控告警的专属操作。
+  Widget? _buildActions(NotificationGroup item) {
+    if (item.type == 'activity_request') {
+      final requestId = item.requestId;
+      if (requestId == null || !_pendingRequests.contains(requestId)) {
+        return null;
+      }
+      return Wrap(
         spacing: AppSpace.sm,
         children: [
           TextButton(
@@ -342,22 +477,19 @@ class _NotificationsPageState extends State<NotificationsPage>
             child: const Text('同意'),
           ),
         ],
-      ),
-    );
-  }
-
-  /// 风控告警：封禁 / 不必理会。
-  Widget? _buildRiskActions(Map<String, dynamic> item) {
-    if (item['notification_type'] != 'risk_alert') return null;
-    final actorId = item['actor_id'] as String?;
-    if (actorId == null) return null;
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.sm),
-      child: Wrap(
+      );
+    }
+    if (item.type == 'risk_alert') {
+      final actorId = item.actors.isEmpty ? null : item.actors.first.id;
+      if (actorId == null) return null;
+      return Wrap(
         spacing: AppSpace.sm,
         children: [
           TextButton(
-            onPressed: () => _openActorProfile(actorId),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => ProfilePage(userId: actorId)),
+            ),
             child: const Text('看这个人的主页'),
           ),
           TextButton(
@@ -372,40 +504,28 @@ class _NotificationsPageState extends State<NotificationsPage>
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Future<void> _openActorProfile(String userId) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => ProfilePage(userId: userId)),
-    );
-    if (mounted) await _load(showSkeleton: false);
-  }
-
-  Future<void> _dismissRisk(Map<String, dynamic> item) async {
-    try {
-      await _client.rpc(
-        'dismiss_risk_alert',
-        params: {'p_notification_id': item['id']},
       );
+    }
+    return null;
+  }
+
+  Future<void> _dismissRisk(NotificationGroup item) async {
+    try {
+      await Supabase.instance.client.rpc(
+        'dismiss_risk_alert',
+        params: {'p_notification_id': item.ids.first},
+      );
+      setState(() => _readLocally.add(item.groupKey));
+      await refreshNotificationUnread();
       if (!mounted) return;
-      setState(() => _markedLocally.add(item['id'] as String));
-      final next = notificationUnreadCount.value - 1;
-      notificationUnreadCount.value = next < 0 ? 0 : next;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('已忽略这条告警')));
+      _toast('已忽略这条告警');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e, fallback: '操作失败'))),
-      );
+      _toast(friendlyError(e, fallback: '操作失败'));
     }
   }
 
-  Future<void> _banFromRisk(Map<String, dynamic> item, String userId) async {
+  Future<void> _banFromRisk(NotificationGroup item, String userId) async {
     final confirmed = await showAppConfirm(
       context,
       title: '封禁这个账号？',
@@ -421,113 +541,16 @@ class _NotificationsPageState extends State<NotificationsPage>
       );
       await _dismissRisk(item);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('已封禁，隐藏了 $hidden 条内容')),
-      );
+      _toast('已封禁，隐藏了 $hidden 条内容');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e, fallback: '封禁失败'))),
-      );
+      _toast(friendlyError(e, fallback: '封禁失败'));
     }
   }
 }
 
-class _NotificationRow extends StatelessWidget {
-  const _NotificationRow({
-    required this.item,
-    required this.unread,
-    required this.onTap,
-    this.actions,
-  });
 
-  final Map<String, dynamic> item;
-  final bool unread;
-  final VoidCallback onTap;
-  final Widget? actions;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final createdAt = DateTime.tryParse(item['created_at']?.toString() ?? '');
-    final hasTarget = item['entity_id'] != null;
-
-    return Semantics(
-      button: true,
-      label: unread ? '未读通知' : '已读通知',
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: colors.line)),
-          ),
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.xl,
-            AppSpace.lg,
-            AppSpace.lg,
-            AppSpace.lg,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: unread ? colors.ink : colors.soft,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  AppIcons.bell,
-                  size: 18,
-                  color: unread ? colors.paper : colors.muted,
-                ),
-              ),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item['title']?.toString() ?? '系统通知',
-                      style: AppText.body.copyWith(
-                        color: colors.ink,
-                        fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Text(
-                      item['body']?.toString() ?? '',
-                      style: AppText.bodySmall.copyWith(color: colors.muted),
-                    ),
-                    const SizedBox(height: AppSpace.sm),
-                    Text(
-                      [
-                        unread ? '未读' : '已读',
-                        if (createdAt != null)
-                          TimeUtils.formatRelativeTime(createdAt),
-                      ].join(' · '),
-                      style: AppText.caption.copyWith(color: colors.muted),
-                    ),
-                    if (actions != null) actions!,
-                  ],
-                ),
-              ),
-              if (hasTarget && actions == null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpace.sm),
-                  child: Icon(AppIcons.chevron, size: 18, color: colors.muted),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 通知页顶部的常驻横幅。
+/// 消息页顶部的常驻横幅。
 ///
 /// 站外推送（Web Push）在国内安卓浏览器基本不可用，苹果也要用户先「添加到主屏幕」，
 /// 与其做一半不如不开这个口子，用一条真诚的提示把用户请回站内。
@@ -560,10 +583,7 @@ class _PushUnavailableBanner extends StatelessWidget {
           Expanded(
             child: Text(
               '当前作者因为没钱，没法做站外消息推送，还请大家常回家看看~',
-              style: AppText.caption.copyWith(
-                color: colors.muted,
-                height: 1.5,
-              ),
+              style: AppText.caption.copyWith(color: colors.muted, height: 1.5),
             ),
           ),
         ],
