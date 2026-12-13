@@ -2,13 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app_version.dart';
+import '../services/banner_dismiss_store.dart';
 import '../services/contact_service.dart';
+import '../services/my_profile_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../widgets/app/activity_form_sheets.dart';
 import '../widgets/app/app_dialog.dart';
 import '../widgets/app/app_icons.dart';
+import 'admin_banner_page.dart';
+import 'admin_center_page.dart';
+import 'admin_pin_page.dart';
 import 'legal_page.dart';
 
 /// 个人主页右上角齿轮进入的设置。
@@ -73,6 +78,8 @@ class _SettingsPageState extends State<SettingsPage> {
     );
     if (confirmed != true) return;
     await Supabase.instance.client.auth.signOut();
+    // 公告的「已关闭」状态是跟人走的，换账号不该继承。
+    await BannerDismissStore.clear();
     if (!mounted) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
@@ -86,6 +93,10 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final signedIn = Supabase.instance.client.auth.currentSession != null;
+    // 管理员身份来自 user_profiles.role，从 MyProfileStore 里读，
+    // 避免每次打开设置页都多打一个请求。
+    final admin =
+        signedIn && (MyProfileStore.value?['role'] as String?) == 'admin';
 
     return Scaffold(
       appBar: AppBar(title: const Text('设置')),
@@ -114,6 +125,33 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           _Row(label: '用户协议', onTap: () => _openLegal(LegalDocument.terms)),
           _Row(label: '隐私政策', onTap: () => _openLegal(LegalDocument.privacy)),
+
+          // 管理入口：只有 role = admin 才出现。
+          // 真正的权限在数据库 RLS 和 RPC 里，这里只是不给普通用户看到一个点不动的菜单。
+          if (admin) ...[
+            _sectionLabel('管理'),
+            _Row(
+              label: '内容治理中心',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AdminCenterPage()),
+              ),
+            ),
+            _Row(
+              label: '公告横幅',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AdminBannerPage()),
+              ),
+            ),
+            _Row(
+              label: '板块置顶',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AdminPinPage()),
+              ),
+            ),
+          ],
 
           _sectionLabel('支持'),
           _Row(

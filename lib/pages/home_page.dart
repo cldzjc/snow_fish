@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 
 import '../models/refresh_result.dart';
+import '../services/board_pin_service.dart';
 import '../services/my_profile_store.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app/app_tabs.dart';
@@ -124,7 +125,12 @@ class _HomePageState extends State<HomePage>
                   child: IndexedStack(
                     index: _index,
                     children: [
-                      PostsListWidget(key: _postsKey, topInset: headerHeight),
+                      PostsListWidget(
+                        key: _postsKey,
+                        topInset: headerHeight,
+                        pinSection: BoardSection.sk,
+                        showBanner: true,
+                      ),
                       CircleFeedWidget(key: _circleKey, topInset: headerHeight),
                       ActivityListWidget(
                         key: _activityKey,

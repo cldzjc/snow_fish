@@ -1,0 +1,95 @@
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// 管理员发布的顶部公告横幅。
+///
+/// 数据量极小（同一时间只有一条生效），所以不做缓存层，
+/// 直接读一次就够；读失败时静默返回 null，横幅出错不能影响首页。
+class SiteBanner {
+  const SiteBanner({
+    required this.id,
+    required this.content,
+    required this.startsAt,
+    this.expiresAt,
+  });
+
+  final String id;
+  final String content;
+  final DateTime startsAt;
+  final DateTime? expiresAt;
+
+  factory SiteBanner.fromJson(Map<String, dynamic> json) {
+    return SiteBanner(
+      id: json['id']?.toString() ?? '',
+      content: (json['content'] as String?)?.trim() ?? '',
+      startsAt:
+          DateTime.tryParse(json['starts_at']?.toString() ?? '')?.toLocal() ??
+          DateTime.now(),
+      expiresAt: DateTime.tryParse(
+        json['expires_at']?.toString() ?? '',
+      )?.toLocal(),
+    );
+  }
+}
+
+class SiteBannerService {
+  SiteBannerService._();
+
+  static final SupabaseClient _client = Supabase.instance.client;
+
+  /// 当前正在展示的公告；没有时返回 null。
+  ///
+  /// RLS 已经把「未生效 / 已撤回 / 已过期」的行挡住了，
+  /// 这里再按时间兜一次，避免客户端时钟和服务器有偏差时显示过期内容。
+  static Future<SiteBanner?> fetchActive() async {
+    try {
+      final rows = await _client
+          .from('site_banners')
+          .select('id, content, starts_at, expires_at')
+          .eq('is_active', true)
+          .lte('starts_at', DateTime.now().toUtc().toIso8601String())
+          .order('starts_at', ascending: false)
+          .limit(1);
+      final list = List<Map<String, dynamic>>.from(rows as List);
+      if (list.isEmpty) return null;
+      final banner = SiteBanner.fromJson(list.first);
+      if (banner.content.isEmpty) return null;
+      final expires = banner.expiresAt;
+      if (expires != null && expires.isBefore(DateTime.now())) return null;
+      return banner;
+    } catch (error) {
+      debugPrint('读取公告失败: $error');
+      return null;
+    }
+  }
+
+  /// 管理端：发布新公告（旧的自动失效）。
+  static Future<void> publish({
+    required String content,
+    required DateTime startsAt,
+    DateTime? expiresAt,
+  }) async {
+    await _client.rpc(
+      'admin_publish_banner',
+      params: {
+        'p_content': content,
+        'p_starts_at': startsAt.toUtc().toIso8601String(),
+        'p_expires_at': expiresAt?.toUtc().toIso8601String(),
+      },
+    );
+  }
+
+  /// 管理端：立刻撤回。
+  static Future<void> retract(String id) async {
+    await _client.rpc('admin_retract_banner', params: {'p_id': id});
+  }
+
+  /// 管理端：全部公告（含已撤回 / 未开始 / 已过期）。
+  static Future<List<Map<String, dynamic>>> listAll() async {
+    final result = await _client.rpc('admin_list_banners', params: {'p_limit': 30});
+    if (result is! List) return <Map<String, dynamic>>[];
+    return result
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList(growable: false);
+  }
+}

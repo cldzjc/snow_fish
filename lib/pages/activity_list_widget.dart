@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/base_entity.dart';
 import '../models/refresh_result.dart';
+import '../services/board_pin_service.dart';
 import '../services/entity_service.dart';
 import '../services/feed_cache.dart';
 import '../theme/app_colors.dart';
@@ -12,6 +13,7 @@ import '../widgets/app/activity_form_sheets.dart';
 import '../widgets/app/app_field.dart';
 import '../widgets/app/app_icons.dart';
 import '../widgets/app/app_state_views.dart';
+import '../widgets/app/board_top_section.dart';
 import '../widgets/app/status_chip.dart';
 import 'post_detail_page.dart';
 
@@ -39,6 +41,8 @@ class ActivityListWidgetState extends State<ActivityListWidget>
   ];
 
   final EntityService _entityService = EntityService();
+  final GlobalKey<BoardTopSectionState> _topKey =
+      GlobalKey<BoardTopSectionState>();
 
   ActivityPlaceFilter _place = const ActivityPlaceFilter();
   String _type = '';
@@ -68,6 +72,7 @@ class ActivityListWidgetState extends State<ActivityListWidget>
 
   /// 下拉刷新：返回相比刷新前「新增」的条数。
   Future<RefreshResult> refreshNow() async {
+    await _topKey.currentState?.refresh();
     await _load(showSkeleton: false);
     if (_error != null) return RefreshResult.failure;
     return RefreshResult(newCount: _lastNewCount, total: _items.length);
@@ -162,41 +167,58 @@ class ActivityListWidgetState extends State<ActivityListWidget>
   }
 
   Widget _buildBody() {
+    // 约约约的置顶区永远在最上面，和类型/地点筛选无关：
+    // 它属于板块级公告，不该被"筛约饭"这种操作藏掉。
+    final pins = BoardTopSection(
+      key: _topKey,
+      section: BoardSection.activity,
+      onOpenPin: (id) => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => PostDetailPage(postId: id)),
+      ),
+    );
+
     if (_loading) {
-      return Padding(
-        padding: EdgeInsets.only(top: widget.topInset),
-        child: const AppLoadingSkeleton(rows: 2),
-      );
-    }
-    if (_error != null) {
-      return Padding(
-        padding: EdgeInsets.only(top: widget.topInset),
-        child: AppStateView.error(onRetry: _load),
-      );
-    }
-    if (_items.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.only(top: widget.topInset),
         children: [
-          _filters(),
-          const SizedBox(height: AppSpace.xxxl),
-          const AppStateView(
-            icon: AppIcons.mountain,
-            title: '还没有活动',
-            description: '还没有人发起，你可以做第一个。',
-          ),
+          pins,
+          const AppLoadingSkeleton(rows: 2),
         ],
       );
     }
+    if (_error != null) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.only(top: widget.topInset),
+        children: [pins, AppStateView.error(onRetry: _load)],
+      );
+    }
+
+    // 列表前两项固定是「置顶区 + 筛选行」，后面才是活动。
+    const headerCount = 2;
+    final emptyTail = _items.isEmpty ? 1 : 0;
+
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(top: widget.topInset, bottom: 92),
-      itemCount: _items.length + 1,
+      itemCount: _items.length + headerCount + emptyTail,
       separatorBuilder: (_, __) => const SizedBox.shrink(),
       itemBuilder: (_, index) {
-        if (index == 0) return _filters();
-        final activity = _items[index - 1];
+        if (index == 0) return pins;
+        if (index == 1) return _filters();
+        if (index >= _items.length + headerCount) {
+          return const Padding(
+            padding: EdgeInsets.only(top: AppSpace.xxxl),
+            child: AppStateView(
+              icon: AppIcons.mountain,
+              title: '还没有活动',
+              description: '还没有人发起，你可以做第一个。',
+            ),
+          );
+        }
+        final activity = _items[index - headerCount];
         return _ActivityRow(
           activity: activity,
           onTap: () => Navigator.push(

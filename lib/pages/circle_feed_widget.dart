@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/circle.dart';
 import '../models/refresh_result.dart';
+import '../services/board_pin_service.dart';
 import '../services/circle_repository.dart';
 import '../services/my_profile_store.dart';
 import '../theme/app_colors.dart';
@@ -112,6 +113,8 @@ class CircleFeedWidgetState extends State<CircleFeedWidget> {
           child: PostsListWidget(
             key: _feedKey,
             circleIds: scope,
+            pinSection: BoardSection.circle(active.id),
+            showBanner: true,
             emptyTitle: '${active.name}还没有帖子',
             emptyDescription: '来发第一条，让同圈雪友看到。',
           ),

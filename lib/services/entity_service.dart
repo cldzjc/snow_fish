@@ -42,32 +42,19 @@ class EntityService {
     }
   }
 
-  /// 获取 sk社区帖子，置顶内容优先（仅首页第一页包含置顶）
+  /// 获取 sk社区帖子。
   ///
   /// 圈子里的帖子不进 sk社区，用 `circle_id is null` 把两者分开。
+  /// 板块置顶（`pin_section` 非空）由首页顶部大图区展示，这里排除掉，
+  /// 否则同一条内容会出现两次。
   Future<List<BaseEntity>> fetchSkCommunity({
     int limit = 20,
     int offset = 0,
   }) async {
     final normal = await _communityPage(limit: limit, offset: offset);
-    final normalItems = (normal as List)
+    return (normal as List)
         .map((item) => BaseEntity.fromJson(item as Map<String, dynamic>))
         .toList();
-
-    if (offset > 0) return normalItems;
-
-    final now = DateTime.now().toUtc().toIso8601String();
-    final pinned = await _communityPinned(now);
-    final pinnedItems = (pinned as List)
-        .map((item) => BaseEntity.fromJson(item as Map<String, dynamic>))
-        .toList();
-    if (pinnedItems.isEmpty) return normalItems;
-
-    final pinnedIds = pinnedItems.map((item) => item.id).toSet();
-    return [
-      ...pinnedItems,
-      ...normalItems.where((item) => !pinnedIds.contains(item.id)),
-    ];
   }
 
   /// sk社区列表查询。
@@ -85,6 +72,7 @@ class EntityService {
           .eq('entity_type', 'post')
           .eq('moderation_status', 'visible')
           .isFilter('circle_id', null)
+          .isFilter('pin_section', null)
           .order('published_at', ascending: false)
           .range(offset, offset + limit - 1);
     } catch (error) {
@@ -96,32 +84,6 @@ class EntityService {
           .eq('moderation_status', 'visible')
           .order('published_at', ascending: false)
           .range(offset, offset + limit - 1);
-    }
-  }
-
-  Future<dynamic> _communityPinned(String now) async {
-    try {
-      return await _client
-          .from('entities')
-          .select('*, media(*)')
-          .eq('entity_type', 'post')
-          .eq('moderation_status', 'visible')
-          .isFilter('circle_id', null)
-          .not('pinned_at', 'is', null)
-          .or('pinned_until.is.null,pinned_until.gt.$now')
-          .order('pinned_at', ascending: false)
-          .range(0, 49);
-    } catch (error) {
-      debugPrint('置顶查询（含圈子过滤）失败，回退基础查询: $error');
-      return await _client
-          .from('entities')
-          .select('*, media(*)')
-          .eq('entity_type', 'post')
-          .eq('moderation_status', 'visible')
-          .not('pinned_at', 'is', null)
-          .or('pinned_until.is.null,pinned_until.gt.$now')
-          .order('pinned_at', ascending: false)
-          .range(0, 49);
     }
   }
 
@@ -140,6 +102,8 @@ class EntityService {
         .eq('entity_type', 'post')
         .eq('moderation_status', 'visible')
         .inFilter('circle_id', circleIds)
+        // 圈子置顶同样走顶部大图区，不重复出现在信息流里。
+        .isFilter('pin_section', null)
         .order('published_at', ascending: false)
         .range(offset, offset + limit - 1);
     return (rows as List)
@@ -161,7 +125,9 @@ class EntityService {
         .from('entities')
         .select('*, media(*)')
         .inFilter('entity_type', activityEntityTypes)
-        .eq('moderation_status', 'visible');
+        .eq('moderation_status', 'visible')
+        // 约约约的板块置顶由顶部大图区展示，不进活动列表。
+        .isFilter('pin_section', null);
     if (regionId != null && regionId.isNotEmpty) {
       // 老活动只记到省份，新活动记到区县，用前缀匹配两种都能命中。
       query = query.like('extra_data->>region_id', '$regionId%');

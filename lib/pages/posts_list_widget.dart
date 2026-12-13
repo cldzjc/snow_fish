@@ -11,6 +11,7 @@ import '../services/profile_cache.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/app/app_icons.dart';
 import '../widgets/app/app_state_views.dart';
+import '../widgets/app/board_top_section.dart';
 import '../widgets/post_card.dart';
 import 'image_gallery_page.dart';
 import 'post_detail_page.dart';
@@ -28,6 +29,8 @@ class PostsListWidget extends StatefulWidget {
     this.circleIds,
     this.emptyTitle,
     this.emptyDescription,
+    this.pinSection,
+    this.showBanner = false,
   });
 
   /// 列表顶部的留白（首页把顶栏做成浮层后，用它让首条内容落在顶栏下方）。
@@ -40,6 +43,13 @@ class PostsListWidget extends StatefulWidget {
   /// 空列表时的文案。
   final String? emptyTitle;
   final String? emptyDescription;
+
+  /// 非空时在列表最上方加一块板块置顶大图区（见 [BoardSection]）。
+  /// 个人主页等场景不传，就不会有多余的置顶区域。
+  final String? pinSection;
+
+  /// 是否在置顶区上方显示公告横幅。只有首页板块需要。
+  final bool showBanner;
 
   @override
   State<PostsListWidget> createState() => PostsListWidgetState();
@@ -54,6 +64,8 @@ class PostsListWidgetState extends State<PostsListWidget>
   final Set<String> _likedIds = {};
   final Set<String> _likeInFlight = {};
   final ScrollController _scrollController = ScrollController();
+  final GlobalKey<BoardTopSectionState> _topKey =
+      GlobalKey<BoardTopSectionState>();
 
   final List<BaseEntity> _posts = <BaseEntity>[];
   bool _initialLoading = true;
@@ -221,6 +233,8 @@ class PostsListWidgetState extends State<PostsListWidget>
 
   /// 下拉刷新：返回相比刷新前「新增」的条数。
   Future<RefreshResult> refreshNow() async {
+    // 置顶区和公告跟着一起换新，否则撤掉置顶后要等下次重进才消失。
+    await _topKey.currentState?.refresh();
     await _loadInitial(showSkeleton: false, forceProfiles: true);
     if (_lastFailed) return RefreshResult.failure;
     return RefreshResult(newCount: _lastNewCount, total: _posts.length);
@@ -391,7 +405,12 @@ class PostsListWidgetState extends State<PostsListWidget>
       );
     }
 
-    if (_posts.isEmpty) {
+    // 置顶区是列表的第 0 项（有 pinSection 时才有），
+    // 这样它会跟着内容一起滚走，不会长期占着首屏。
+    final hasPin = (widget.pinSection ?? '').isNotEmpty;
+    final headerCount = hasPin ? 1 : 0;
+
+    if (_posts.isEmpty && !hasPin) {
       return AppStateView(
         icon: AppIcons.mountain,
         title: widget.emptyTitle ?? '还没有动态',
@@ -399,13 +418,37 @@ class PostsListWidgetState extends State<PostsListWidget>
       );
     }
 
+    // 有置顶区但还没有帖子时，空状态也放进列表里，
+    // 否则整块置顶会连同空状态一起被挡住。
+    final tailCount = _posts.isEmpty ? 1 : (_hasMore ? 1 : 0);
+
     return ListView.builder(
       controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.only(top: widget.topInset, bottom: 92),
-      itemCount: _posts.length + (_hasMore ? 1 : 0),
+      itemCount: headerCount + _posts.length + tailCount,
       itemBuilder: (context, index) {
-        if (index >= _posts.length) {
+        if (index < headerCount) {
+          return BoardTopSection(
+            key: _topKey,
+            section: widget.pinSection!,
+            showBanner: widget.showBanner,
+            onOpenPin: _openDetail,
+          );
+        }
+        final postIndex = index - headerCount;
+        if (postIndex >= _posts.length) {
+          if (_posts.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.only(top: AppSpace.huge),
+              child: AppStateView(
+                icon: AppIcons.mountain,
+                title: widget.emptyTitle ?? '还没有动态',
+                description:
+                    widget.emptyDescription ?? '留一点空白，等下一段雪上的故事。',
+              ),
+            );
+          }
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpace.xxl),
             child: Center(
@@ -418,10 +461,11 @@ class PostsListWidgetState extends State<PostsListWidget>
           );
         }
         return PostCard(
-          post: _posts[index],
+          post: _posts[postIndex],
           authorName: (() {
             final nickname =
-                (ProfileCache.get(_posts[index].userId)?['nickname'] as String?)
+                (ProfileCache.get(_posts[postIndex].userId)?['nickname']
+                        as String?)
                     ?.trim();
             if (nickname == null || nickname.isEmpty) {
               return _profilesLoading ? '加载资料…' : '雪友';
@@ -429,18 +473,19 @@ class PostsListWidgetState extends State<PostsListWidget>
             return nickname;
           })(),
           authorAvatar:
-              ProfileCache.get(_posts[index].userId)?['avatar_url'] as String?,
+              ProfileCache.get(_posts[postIndex].userId)?['avatar_url']
+                  as String?,
           region:
-              ProfileCache.get(_posts[index].userId)?['resident_region']
+              ProfileCache.get(_posts[postIndex].userId)?['resident_region']
                   as String?,
           resort:
-              ProfileCache.get(_posts[index].userId)?['resident_resort']
+              ProfileCache.get(_posts[postIndex].userId)?['resident_resort']
                   as String?,
-          likeCount: _likeCounts[_posts[index].id] ?? 0,
-          liked: _likedIds.contains(_posts[index].id),
-          onOpenDetail: () => _openDetail(_posts[index].id),
-          onOpenProfile: () => _openProfile(_posts[index].userId),
-          onToggleLike: () => _toggleLike(_posts[index]),
+          likeCount: _likeCounts[_posts[postIndex].id] ?? 0,
+          liked: _likedIds.contains(_posts[postIndex].id),
+          onOpenDetail: () => _openDetail(_posts[postIndex].id),
+          onOpenProfile: () => _openProfile(_posts[postIndex].userId),
+          onToggleLike: () => _toggleLike(_posts[postIndex]),
           onOpenImage: (urls, i) => Navigator.push(
             context,
             MaterialPageRoute(
