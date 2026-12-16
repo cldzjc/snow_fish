@@ -43,12 +43,20 @@ class _HomeTabsState extends State<HomeTabs> {
     ) {
       if (mounted) setState(() {});
     });
+    UploadQueue.finishedTick.addListener(_onUploadFinished);
   }
 
   @override
   void dispose() {
+    UploadQueue.finishedTick.removeListener(_onUploadFinished);
     _authSubscription.cancel();
     super.dispose();
+  }
+
+  /// 后台上传 / 审核完成后刷一次信息流，不用用户手动下拉。
+  void _onUploadFinished() {
+    feedRefreshTick.value++;
+    activityRefreshTick.value++;
   }
 
   Future<void> _openPublish() async {

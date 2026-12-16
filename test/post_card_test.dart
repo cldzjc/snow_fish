@@ -74,4 +74,38 @@ void main() {
     expect(find.text('第一次去崇礼滑雪'), findsOneWidget);
     expect(find.text('需要准备什么？'), findsOneWidget);
   });
+
+  testWidgets('待审核的帖子只打一个「审核中」标记', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        PostCard(
+          post: _post().copyWith(moderationStatus: 'pending'),
+          authorName: 'zch',
+        ),
+      ),
+    );
+
+    expect(find.text('审核中'), findsOneWidget);
+  });
+
+  testWidgets('正常帖子不显示审核中', (tester) async {
+    await tester.pumpWidget(_wrap(PostCard(post: _post(), authorName: 'zch')));
+
+    expect(find.text('审核中'), findsNothing);
+  });
+
+  test('BaseEntity 解析 moderation_status，缺省按 visible 处理', () {
+    const base = {
+      'id': 'p1',
+      'user_id': 'u1',
+      'entity_type': 'post',
+      'title': 't',
+    };
+    expect(BaseEntity.fromJson(base).moderationStatus, 'visible');
+    expect(
+      BaseEntity.fromJson({...base, 'moderation_status': 'pending'})
+          .isPendingReview,
+      isTrue,
+    );
+  });
 }

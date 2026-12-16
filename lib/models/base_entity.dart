@@ -18,6 +18,9 @@ class BaseEntity extends Equatable {
   /// 所属圈子 id；为 null 表示发在 sk社区。
   final String? circleId;
 
+  /// 审核状态：visible / pending（人工审核中）/ hidden / removed。
+  final String moderationStatus;
+
   const BaseEntity({
     required this.id,
     required this.userId,
@@ -30,7 +33,11 @@ class BaseEntity extends Equatable {
     this.media = const [],
     this.commentCount = 0,
     this.circleId,
+    this.moderationStatus = 'visible',
   });
+
+  /// 审核中：只有作者自己能看到，不能当成已经发布。
+  bool get isPendingReview => moderationStatus == 'pending';
 
   /// 从数据库行创建 BaseEntity
   factory BaseEntity.fromJson(Map<String, dynamic> json) {
@@ -66,6 +73,10 @@ class BaseEntity extends Equatable {
           : null,
       extraData: extraData,
       commentCount: (json['comment_count'] as num?)?.toInt() ?? 0,
+      moderationStatus:
+          (json['moderation_status'] as String?)?.trim().isNotEmpty == true
+          ? (json['moderation_status'] as String).trim()
+          : 'visible',
       circleId: (json['circle_id'] as String?)?.trim().isNotEmpty == true
           ? (json['circle_id'] as String).trim()
           : null,
@@ -175,6 +186,7 @@ class BaseEntity extends Equatable {
     List<MediaModel>? media,
     int? commentCount,
     String? circleId,
+    String? moderationStatus,
   }) {
     return BaseEntity(
       id: id ?? this.id,
@@ -188,6 +200,7 @@ class BaseEntity extends Equatable {
       media: media ?? this.media,
       commentCount: commentCount ?? this.commentCount,
       circleId: circleId ?? this.circleId,
+      moderationStatus: moderationStatus ?? this.moderationStatus,
     );
   }
 
@@ -204,5 +217,6 @@ class BaseEntity extends Equatable {
     media,
     commentCount,
     circleId,
+    moderationStatus,
   ];
 }

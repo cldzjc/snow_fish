@@ -137,9 +137,9 @@ class ModerationService {
     }
   }
 
-  /// 触发服务端自动审核，返回最终状态（visible / pending / hidden）。
+  /// 触发服务端自动审核，返回最终状态（visible / pending）。
   ///
-  /// 失败时返回 null：内容会停在原来的状态，由人工兜底，不会被误放行。
+  /// 失败时返回 null：内容会停在 pending，由人工兜底，不会被误放行。
   Future<String?> requestAutoReview(String entityId) async {
     try {
       final response = await _client.functions.invoke(
@@ -152,6 +152,57 @@ class ModerationService {
     } catch (error) {
       debugPrint('自动审核调用失败: $error');
       return null;
+    }
+  }
+
+  /// 纯文字审核（评论 / 回复）。
+  ///
+  /// 返回：
+  ///   true  —— 通过
+  ///   false —— 不过（调用方应该拒绝提交）
+  ///   null  —— 审核接口本身不可用（调用方自行决定，默认放行）
+  Future<bool?> moderateText(String text) async {
+    try {
+      final response = await _client.functions.invoke(
+        'moderate-content',
+        body: {'text': text},
+      );
+      final data = response.data;
+      if (data is! Map) return null;
+      // 接口报错时函数仍会返回 verdict=review，用 error 字段区分。
+      if (data['error'] != null) return null;
+      return data['verdict'] == 'pass';
+    } catch (error) {
+      debugPrint('文字审核调用失败: $error');
+      return null;
+    }
+  }
+
+  /// 审核一张图片（头像 / 背景图）。
+  ///
+  /// 返回值含义同 [moderateText]。
+  Future<bool?> moderateImage(String url) async {
+    try {
+      final response = await _client.functions.invoke(
+        'moderate-content',
+        body: {'image_url': url},
+      );
+      final data = response.data;
+      if (data is! Map) return null;
+      if (data['error'] != null) return null;
+      return data['verdict'] == 'pass';
+    } catch (error) {
+      debugPrint('图片审核调用失败: $error');
+      return null;
+    }
+  }
+
+  /// 编辑已发布内容后先把它置回 pending，等复核通过再公开。
+  Future<void> markEntityPending(String entityId) async {
+    try {
+      await _client.rpc('mark_entity_pending', params: {'p_entity_id': entityId});
+    } catch (error) {
+      debugPrint('置为待审失败: $error');
     }
   }
 
@@ -168,6 +219,19 @@ class ModerationService {
         'p_status': approve ? 'visible' : 'hidden',
         'p_note': note,
       },
+    );
+  }
+
+  /// 不通过：直接删除内容（连带 OSS 对象），不再走隐藏状态。
+  Future<void> rejectEntity({
+    required String entityId,
+    String? note,
+  }) async {
+    if (_client.auth.currentUser == null) throw StateError('请先登录');
+    await MediaService().deleteMediaByEntity(entityId);
+    await _client.rpc(
+      'admin_reject_entity',
+      params: {'p_entity_id': entityId, 'p_note': note},
     );
   }
 

@@ -675,6 +675,35 @@ class _PostDetailPageState extends State<PostDetailPage> {
           ],
         ),
         const SizedBox(height: AppSpace.xxl),
+        if (post.isPendingReview) ...[
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: colors.soft,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: colors.line),
+                ),
+                child: Text(
+                  '审核中',
+                  style: AppText.caption.copyWith(
+                    color: colors.muted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Text(
+                  '通过审核后其他人才能看到',
+                  style: AppText.caption.copyWith(color: colors.muted),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
         Text(post.title, style: AppText.display.copyWith(color: colors.ink)),
         if ((post.content ?? '').trim().isNotEmpty) ...[
           const SizedBox(height: AppSpace.md),

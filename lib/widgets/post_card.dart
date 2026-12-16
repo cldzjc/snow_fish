@@ -287,6 +287,27 @@ class PostCard extends StatelessWidget {
                           style: AppText.title.copyWith(color: colors.ink),
                         ),
                       ),
+                      if (post.isPendingReview) ...[
+                        const SizedBox(width: AppSpace.sm),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.soft,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: colors.line),
+                          ),
+                          child: Text(
+                            '审核中',
+                            style: AppText.caption.copyWith(
+                              color: colors.muted,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
                       if (statusText != null) ...[
                         const SizedBox(width: AppSpace.sm),
                         ActivityStatusChip(status: statusText!),

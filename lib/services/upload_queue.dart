@@ -4,13 +4,14 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 
 import '../media_service.dart';
+import '../utils/app_messenger.dart';
 import 'moderation_service.dart';
 
 /// 后台媒体上传队列。
 ///
-/// 发布页点完「发布」立刻退出，图片 / 视频在这里继续传：
-/// 传完再触发服务端审核，用户不用盯着进度条等。关掉标签页上传会中断，
-/// 这是 Web 的固有约束，所以界面上会明确提示「不要关闭页面」。
+/// 发布页 / 编辑资料页点完「发布」立刻退出，图片和视频都在这里继续传：
+/// 传完后触发服务端审核，再弹一条「上传完毕」。关掉标签页上传会中断，
+/// 这是 Web 的固有约束，所以有文件在传时界面上会提示「不要关闭页面」。
 class UploadQueue {
   UploadQueue._();
 
@@ -22,9 +23,16 @@ class UploadQueue {
   /// 上传失败的文件数，界面上给一次提示。
   static final ValueNotifier<int> failed = ValueNotifier<int>(0);
 
+  /// 一批上传（含随后的审核）全部结束的信号。
+  ///
+  /// 首页监听它做刷新，这样后台传完的图片不用用户手动下拉。
+  static final ValueNotifier<int> finishedTick = ValueNotifier<int>(0);
+
   Future<void> _tail = Future<void>.value();
 
   /// 把一批文件排进队列，立刻返回。
+  ///
+  /// [files] 为空时只跑一次审核（纯文字帖子 / 编辑后重新送审）。
   void enqueue({
     required String entityId,
     required String userId,
@@ -39,6 +47,7 @@ class UploadQueue {
     pending.value += files.length;
     _tail = _tail.then((_) async {
       var failures = 0;
+      var explained = false;
       for (final file in files) {
         try {
           await _uploadOne(
@@ -51,11 +60,20 @@ class UploadQueue {
         } catch (error) {
           failures++;
           debugPrint('后台媒体上传失败(${file.name}): $error');
+          if (error is UnsupportedVideoException) {
+            explained = true;
+            showGlobalToast(error.message, duration: const Duration(seconds: 5));
+          }
         } finally {
           pending.value = pending.value - 1;
         }
       }
-      if (failures > 0) failed.value += failures;
+      if (failures > 0) {
+        failed.value += failures;
+        if (!explained) showGlobalToast('有 $failures 个文件上传失败');
+      } else {
+        showGlobalToast('上传完毕');
+      }
       // 不管成功几个，都让服务端重新判一次：有图才会走图片审核。
       await _review(entityId);
     });
@@ -79,10 +97,17 @@ class UploadQueue {
 
   Future<void> _review(String entityId) async {
     try {
-      await ModerationService().requestAutoReview(entityId);
+      final status = await ModerationService().requestAutoReview(entityId);
+      if (status == 'pending') {
+        showGlobalToast(
+          '内容审核中，通过后其他人才能看到',
+          duration: const Duration(seconds: 4),
+        );
+      }
     } catch (error) {
       debugPrint('后台审核触发失败: $error');
     }
+    finishedTick.value++;
   }
 
   static void clearFailure() => failed.value = 0;

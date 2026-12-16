@@ -376,18 +376,19 @@ class _PublishPostPageState extends State<PublishPostPage> {
       final hasVideoPicked = _picked.any(
         (file) => (lookupMimeType(file.name) ?? '').startsWith('video'),
       );
+      final isNew = widget.initialPost == null;
 
-      final post = widget.initialPost == null
+      final post = isNew
           ? await _entityService.createEntity(
               entityType: _entityType,
               title: title,
               content: _contentController.text.trim(),
               extraData: extraData ?? const <String, dynamic>{},
               circleId: _targetCircleId,
-              // 含视频的内容一开始就是待审，避免「先公开、传完才转待审」的窗口期。
-              // 先标成「上传中」，等视频行落库后触发器会改成「等待人工审核」。
-              moderationStatus: hasVideoPicked ? 'pending' : null,
-              moderationReason: hasVideoPicked ? '视频上传中' : null,
+              // 先以 pending 落库：审核通过之前别人看不到，也就不存在
+              // 「先公开、几秒后再下架」的窗口期。
+              moderationStatus: 'pending',
+              moderationReason: hasVideoPicked ? '视频上传中' : '等待审核',
             )
           : await _entityService.updateEntity(
               entityId: widget.initialPost!.id,
@@ -397,77 +398,25 @@ class _PublishPostPageState extends State<PublishPostPage> {
             );
       PostCache.invalidate(post.id);
 
-      if (_picked.isNotEmpty) {
-        final userId = Supabase.instance.client.auth.currentUser!.id;
-        if (hasVideoPicked) {
-          // 含视频的帖子在创建时就是待审，媒体传完也不用改状态，
-          // 这样不存在「先公开、传完才转待审」的窗口期。
-          UploadQueue.instance.enqueue(
-            entityId: post.id,
-            userId: userId,
-            files: _picked,
-          );
-        } else {
-          // 图片先上传完再一起判：图片审核需要真实的 OSS 地址。
-          try {
-            for (final file in _picked) {
-              await _mediaService.uploadMediaFile(
-                file: file,
-                userId: userId,
-                entityId: post.id,
-              );
-            }
-          } catch (e) {
-            if (widget.initialPost == null) {
-              await _entityService.deleteEntity(post.id);
-            }
-            if (e is UnsupportedVideoException) {
-              _toast(e.message);
-              return;
-            }
-            rethrow;
-          }
-        }
+      // 编辑后的内容重新送审：先置回 pending，避免改坏的文案在复核前继续公开。
+      if (!isNew) {
+        await ModerationService().markEntityPending(post.id);
       }
 
       _submitted = true;
       PublishDraftStore.clear(_draftKey);
       if (!mounted) return;
-      final hasVideo =
-          hasVideoPicked ||
-          _existingMedia.any((media) => media.mediaType == 'video');
 
-      // 含视频时媒体已经在后台排队上传了，这里不再等审核结果。
-      String? reviewStatus;
-      if (!hasVideo) {
-        reviewStatus = await ModerationService().requestAutoReview(post.id);
-      }
+      // 上传和审核全部丢到后台：页面立刻退出，传完 / 审完再弹提示。
+      UploadQueue.instance.enqueue(
+        entityId: post.id,
+        userId: Supabase.instance.client.auth.currentUser!.id,
+        files: _picked,
+      );
 
-      if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context, true);
-      if (hasVideo) {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('已发布，视频正在后台上传，请不要关闭页面；审核通过后其他人才能看到'),
-            duration: Duration(seconds: 6),
-          ),
-        );
-      } else if (reviewStatus == 'hidden') {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('内容未通过自动审核，已隐藏；如有误判可以在设置里联系我们'),
-            duration: Duration(seconds: 5),
-          ),
-        );
-      } else if (reviewStatus == 'pending') {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('内容已提交，通过审核后其他人才能看到'),
-            duration: Duration(seconds: 4),
-          ),
-        );
-      }
+      messenger.showSnackBar(const SnackBar(content: Text('发布完毕')));
     } catch (e) {
       final message = e.toString();
       if (message.contains('network:')) {

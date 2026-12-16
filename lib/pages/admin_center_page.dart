@@ -525,14 +525,14 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
     final entityId = item['id'] as String?;
     if (entityId == null) return;
     final noteController = TextEditingController(
-      text: approve ? '' : '含违规内容，已隐藏',
+      text: approve ? '' : '含违规内容，已删除',
     );
     final confirmed = await showAppConfirm(
       context,
       title: approve ? '确认通过？' : '确认不通过？',
       message: approve
           ? '通过后所有访客都能看到这条内容。'
-          : '不通过后内容会对其他人隐藏，作者会收到通知。',
+          : '不通过会直接删除这条内容（含图片），作者会收到通知，不可恢复。',
       confirmLabel: approve ? '通过' : '不通过',
       destructive: !approve,
       child: AppTextField(
@@ -544,16 +544,25 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
     );
     if (confirmed != true) return;
     try {
-      await _service.setEntityStatus(
-        entityId: entityId,
-        approve: approve,
-        note: noteController.text.trim(),
-      );
+      if (approve) {
+        await _service.setEntityStatus(
+          entityId: entityId,
+          approve: true,
+          note: noteController.text.trim(),
+        );
+      } else {
+        // 不通过 = 直接删除（不再进 hidden）。先让 edge function 删 OSS 对象，
+        // 再由 RPC 清数据库记录并通知作者。
+        await _service.rejectEntity(
+          entityId: entityId,
+          note: noteController.text.trim(),
+        );
+      }
       await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(approve ? '已通过' : '已隐藏')));
+      ).showSnackBar(SnackBar(content: Text(approve ? '已通过' : '已删除')));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

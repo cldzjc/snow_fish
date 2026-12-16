@@ -14,6 +14,7 @@ import 'services/entity_service.dart';
 import 'services/shutdown_service.dart';
 import 'theme/app_spacing.dart';
 import 'theme/app_theme.dart';
+import 'utils/app_messenger.dart';
 import 'utils/url_strategy.dart' as url_strategy;
 import 'widgets/app/shutdown_screen.dart';
 import 'widgets/app/splash_gate.dart';
@@ -61,8 +62,6 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
-  final GlobalKey<ScaffoldMessengerState> _messengerKey =
-      GlobalKey<ScaffoldMessengerState>();
   final EntityService _entityService = EntityService();
 
   @override
@@ -82,7 +81,7 @@ class _MyAppState extends State<MyApp> {
     if (navigator == null) return;
     if (entityId == null) {
       // 内容已删除或被隐藏：留在首页并给出提示。
-      _messengerKey.currentState?.showSnackBar(
+      appMessengerKey.currentState?.showSnackBar(
         const SnackBar(content: Text('这条内容已经不存在了')),
       );
       return;
@@ -105,7 +104,7 @@ class _MyAppState extends State<MyApp> {
       title: 'skneo · sk社区',
       debugShowCheckedModeBanner: false,
       navigatorKey: _navigatorKey,
-      scaffoldMessengerKey: _messengerKey,
+      scaffoldMessengerKey: appMessengerKey,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       // 目前只做了浅色一套视觉（品牌笔迹、开屏、卡片都按白底调的），

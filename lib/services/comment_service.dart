@@ -1,10 +1,24 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/foundation.dart';
 import '../models/comment_model.dart';
+import 'moderation_service.dart';
 
 /// 评论服务类 - 处理评论的CRUD操作和业务逻辑
 class CommentService {
   static final SupabaseClient _client = Supabase.instance.client;
+
+  /// 评论 / 回复送文字审核，昵称一并带上。
+  ///
+  /// - 审核不通过 → 直接拒绝提交（不落库，也不做「先发后审」）。
+  /// - 审核接口本身不可用（返回 null）→ 放行，避免接口一挂全站不能评论。
+  static Future<void> _moderateOrThrow(String nickname, String content) async {
+    final verdict = await ModerationService().moderateText(
+      '$nickname\n${content.trim()}',
+    );
+    if (verdict == false) {
+      throw Exception('内容包含不当信息，请修改后再试');
+    }
+  }
 
   /// 创建新评论
   /// [entityId] 帖子/商品ID
@@ -35,6 +49,9 @@ class CommentService {
       final nickname =
           (userProfile?['nickname'] as String?) ?? currentUser.email ?? '匿名用户';
       final avatarUrl = (userProfile?['avatar_url'] as String?)?.trim() ?? '';
+
+      // 昵称一起送去审：有人把违规内容写在昵称里，只在评论正文上审会漏。
+      await _moderateOrThrow(nickname, content);
 
       // 插入评论
       final response = await _client
@@ -183,6 +200,16 @@ class CommentService {
       if (comment['user_id'] != currentUser.id) {
         throw Exception('您没有权限编辑此评论');
       }
+
+      // 编辑后同样要过审，昵称照旧带上。
+      final profile = await _client
+          .from('user_profiles')
+          .select('nickname')
+          .eq('id', currentUser.id)
+          .maybeSingle();
+      final nickname =
+          (profile?['nickname'] as String?) ?? currentUser.email ?? '匿名用户';
+      await _moderateOrThrow(nickname, content);
 
       final response = await _client
           .from('comments')

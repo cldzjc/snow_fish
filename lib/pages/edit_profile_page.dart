@@ -1,15 +1,13 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:dio/dio.dart';
-import 'package:image/image.dart' as img;
-import 'package:mime/mime.dart';
-import 'package:path/path.dart' as p;
 import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../utils/custom_cropper.dart';
+import '../services/profile_media_uploader.dart';
 import '../services/profile_sync_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -17,41 +15,6 @@ import '../widgets/app/app_avatar.dart';
 import '../widgets/app/app_button.dart';
 import '../widgets/app/app_field.dart';
 import '../widgets/app/geo_picker_sheet.dart';
-
-// Top-level function for compute to compress images in a background isolate.
-// 优先用内存字节（Web 端没有可读路径）。
-Uint8List _compressImageIsolate(Map<String, dynamic> args) {
-  final String? path = args['path'] as String?;
-  final Uint8List? sourceBytes = args['bytes'] as Uint8List?;
-  final int quality = args['quality'] as int;
-  final int maxWidth = args['maxWidth'] as int;
-
-  final bytes = sourceBytes ?? File(path!).readAsBytesSync();
-  final image = img.decodeImage(bytes);
-  if (image == null) return bytes;
-  final resized = img.copyResize(image, width: maxWidth);
-  return Uint8List.fromList(img.encodeJpg(resized, quality: quality));
-}
-
-/// 有字节就按字节压缩，只有路径（移动端）才回退到读文件。
-Future<Uint8List> _compressPickedImage(
-  PlatformFile file, {
-  required int maxWidth,
-}) async {
-  final bytes = file.bytes;
-  if (bytes != null) {
-    return compute(_compressImageIsolate, {
-      'bytes': bytes,
-      'quality': 80,
-      'maxWidth': maxWidth,
-    });
-  }
-  return compute(_compressImageIsolate, {
-    'path': file.path,
-    'quality': 80,
-    'maxWidth': maxWidth,
-  });
-}
 
 /// EditProfilePage
 /// - Fetches current user's row in `user_profiles`
@@ -182,125 +145,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
   }
 
-  /// Calls edge function to get uploadUrl and publicUrl
-  Future<Map<String, dynamic>> _getUploadInfo(
-    String filename,
-    String contentType,
-    String ownerType,
-  ) async {
-    final user = Supabase.instance.client.auth.currentUser;
-
-    if (user == null) {
-      throw Exception('用户会话已过期，请重新登录');
-    }
-
-    debugPrint('📤 发送请求到 get-oss-upload-url 函数');
-    debugPrint('   文件名: $filename');
-    debugPrint('   ContentType: $contentType');
-    debugPrint('   UserId: ${user.id}');
-
-    // Edge Function expects `filename`, `contentType`, `owner_type`, `owner_id`
-    final body = {
-      'filename': filename,
-      'contentType': contentType,
-      'owner_type': ownerType,
-      'owner_id': user.id,
-    };
-
-    try {
-      final resp = await Supabase.instance.client.functions.invoke(
-        'get-oss-upload-url',
-        body: body,
-      );
-
-      // Expect function return shape: {"uploadUrl": "...", "publicUrl": "...", "objectKey": "..."}
-      final data = resp.data as Map<String, dynamic>?;
-      if (data == null) throw Exception('Edge function 返回空数据');
-
-      debugPrint('✅ 成功获取上传 URL');
-      debugPrint('   ObjectKey: ${data['objectKey']}');
-      return data;
-    } on FunctionException catch (fe) {
-      debugPrint('❌ FunctionException 状态码: ${fe.status}');
-      debugPrint('❌ FunctionException 详情: ${fe.toString()}');
-
-      throw Exception(
-        "Edge Function 调用失败 (${fe.status}): ${fe.toString()}. "
-        "请确认函数名 'get-oss-upload-url' 已部署并可用。",
-      );
-    } catch (e) {
-      debugPrint('❌ 未知错误: $e');
-      throw Exception('调用 Edge Function 失败: $e');
-    }
-  }
-
-  bool _isImageFile(PlatformFile file) {
-    final mime = lookupMimeType(file.name) ?? '';
-    return mime.startsWith('image/');
-  }
-
-  // Upload using Dio and show progress updates via SnackBar
-  Future<void> _uploadFileBytes(
-    Uint8List bytes,
-    String uploadUrl,
-    String contentType,
-    String label,
-  ) async {
-    final dio = Dio(
-      BaseOptions(
-        connectTimeout: const Duration(seconds: 15),
-        sendTimeout: const Duration(seconds: 60),
-        receiveTimeout: const Duration(seconds: 30),
-      ),
-    );
-    final headers = {
-      'content-type': contentType,
-      'content-length': bytes.length.toString(),
-    };
-
-    try {
-      // Simple indeterminate uploading message (no percent)
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('$label 上传中...'),
-          duration: const Duration(hours: 1),
-        ),
-      );
-
-      await dio.put(
-        uploadUrl,
-        data: bytes,
-        options: Options(headers: headers),
-        onSendProgress: (sent, total) {
-          if (total > 0) {
-            final percent = (sent / total * 100).toStringAsFixed(0);
-            debugPrint('$label 上传进度: $percent%');
-          }
-        },
-      );
-
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('$label 上传完成'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    } catch (e) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      throw Exception('Upload failed: $e');
-    }
-  }
-
-  // Read bytes from PlatformFile; prefer in-memory bytes, fallback to reading from path
-  Future<Uint8List> _readFileBytes(PlatformFile file) async {
-    final bytes = await _readBytes(file);
-    if (bytes == null) {
-      throw Exception('无法读取文件内容（${file.name}），请重新选择');
-    }
-    return bytes;
-  }
-
+  /// 保存：文字字段直接写库，头像 / 背景图丢到后台上传。
+  ///
+  /// 用户点完「保存」立刻退出页面，不再盯着「等待头像上传…上传完毕…」的进度；
+  /// 传完并过审后会弹一条「上传完毕」。
   Future<void> _save() async {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
@@ -312,7 +160,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
     setState(() => _isSaving = true);
     try {
-      // Use the existing table columns in your schema
       final updates = <String, dynamic>{
         'nickname': _usernameController.text.trim(),
         'bio': _introController.text.trim(),
@@ -321,87 +168,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
         'resident_resort': _residentResort,
       };
 
-      // avatar
-      if (_pickedAvatar != null) {
-        final mimeType =
-            lookupMimeType(_pickedAvatar!.name) ?? 'application/octet-stream';
-        final info = await _getUploadInfo(
-          p.basename(_pickedAvatar!.name),
-          mimeType,
-          'avatar',
-        );
-        final uploadUrl = info['uploadUrl'] ?? info['upload_url'];
-        final publicUrl = info['publicUrl'] ?? info['public_url'];
-        if (uploadUrl == null || uploadUrl is! String || uploadUrl.isEmpty) {
-          throw Exception('获取上传地址失败（avatar uploadUrl 为空）');
-        }
-        if (publicUrl == null || publicUrl is! String || publicUrl.isEmpty) {
-          throw Exception('获取公开地址失败（avatar publicUrl 为空）');
-        }
-
-        debugPrint('🖼️ Avatar upload info:');
-        debugPrint('   uploadUrl: $uploadUrl');
-        debugPrint('   publicUrl: $publicUrl');
-        debugPrint('   objectKey: ${info['objectKey']}');
-
-        Uint8List bytes;
-        if (_isImageFile(_pickedAvatar!)) {
-          // compress avatar to small width (e.g., 400px)
-          bytes = await _compressPickedImage(_pickedAvatar!, maxWidth: 400);
-        } else {
-          bytes = await _readFileBytes(_pickedAvatar!);
-        }
-        await _uploadFileBytes(bytes, uploadUrl, mimeType, '头像');
-        updates['avatar_url'] = publicUrl;
-        debugPrint('✅ Avatar 已上传，将保存 URL: $publicUrl');
-      }
-
-      // cover
-      if (_pickedCover != null) {
-        final mimeType =
-            lookupMimeType(_pickedCover!.name) ?? 'application/octet-stream';
-        final info = await _getUploadInfo(
-          p.basename(_pickedCover!.name),
-          mimeType,
-          'cover',
-        );
-        final uploadUrl = info['uploadUrl'] ?? info['upload_url'];
-        final publicUrl = info['publicUrl'] ?? info['public_url'];
-        if (uploadUrl == null || uploadUrl is! String || uploadUrl.isEmpty) {
-          throw Exception('获取上传地址失败（cover uploadUrl 为空）');
-        }
-        if (publicUrl == null || publicUrl is! String || publicUrl.isEmpty) {
-          throw Exception('获取公开地址失败（cover publicUrl 为空）');
-        }
-        Uint8List bytes;
-        if (_isImageFile(_pickedCover!)) {
-          // compress cover to larger width (e.g., 1080px)
-          bytes = await _compressPickedImage(_pickedCover!, maxWidth: 1080);
-        } else {
-          bytes = await _readFileBytes(_pickedCover!);
-        }
-        await _uploadFileBytes(bytes, uploadUrl, mimeType, '背景');
-        updates['background_url'] = publicUrl;
-      }
-
-      // 确保表中存在该用户的行
       final existingRow = await Supabase.instance.client
           .from('user_profiles')
-          .select()
+          .select('id')
           .eq('id', user.id)
           .maybeSingle();
 
       if (existingRow == null) {
-        // 如果行不存在，先插入一行
-        debugPrint('ℹ️ user_profiles 中不存在该用户，创建新行...');
-        await Supabase.instance.client.from('user_profiles').insert({
-          'id': user.id,
-          ...updates,
-        });
-        debugPrint('✅ 已创建 user_profiles 行');
+        await Supabase.instance.client
+            .from('user_profiles')
+            .insert({'id': user.id, ...updates});
       } else {
-        // 如果行存在，更新数据
-        debugPrint('ℹ️ user_profiles 中已存在该用户，更新数据...');
         await Supabase.instance.client
             .from('user_profiles')
             .update(updates)
@@ -413,37 +190,34 @@ class _EditProfilePageState extends State<EditProfilePage> {
         await ProfileSyncService().updateNickname(nickname);
       }
 
-      debugPrint('💾 已保存到 user_profiles:');
-      debugPrint('   user_id: ${user.id}');
-      debugPrint('   updates: $updates');
+      final avatar = _pickedAvatar;
+      final cover = _pickedCover;
 
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('已保存')));
-        Navigator.of(context).pop(true); // signal updated
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).pop(true);
+
+      if (avatar == null && cover == null) {
+        messenger.showSnackBar(const SnackBar(content: Text('保存完毕')));
+        return;
       }
+      // 图片在后台传；完成 / 失败由 ProfileMediaUploader 自己弹提示。
+      unawaited(
+        ProfileMediaUploader.upload(
+          userId: user.id,
+          avatar: avatar,
+          cover: cover,
+        ),
+      );
     } catch (e) {
-      // Log full error for debugging
       debugPrint('EditProfilePage._save error: $e');
       final errStr = e.toString();
       String userMessage = '保存失败: $errStr';
-
-      // 提供更友好的错误信息
       if (errStr.contains('认证失败') ||
           errStr.contains('JWT') ||
           errStr.contains('401')) {
         userMessage = '登录已过期，请退出后重新登录';
-      } else if (errStr.contains('会话已过期')) {
-        userMessage = '登录会话已过期，请重新登录';
-      } else if (errStr.contains('Edge Function 调用失败') ||
-          errStr.contains('Requested function was not found') ||
-          errStr.contains('status: 404') ||
-          errStr.contains('FunctionException')) {
-        userMessage =
-            "未找到 Edge Function 'get-oss-upload-url'（404）。请确认该函数已在 Supabase 控制台部署，或确认 `supabaseUrl` 指向正确的项目。";
       }
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(userMessage), backgroundColor: Colors.red),

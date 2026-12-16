@@ -294,6 +294,50 @@ class MediaService {
     }
   }
 
+  /// 按公开 URL 删一个 OSS 对象（头像 / 背景图不进 media 表，只能这样删）。
+  ///
+  /// 对象 key 必须落在自己的 avatar / cover 目录下，由 edge function 校验；
+  /// 传别人的地址会被拒绝，这里静默吞掉——删旧图失败不该影响主流程。
+  Future<void> deleteOssUrl(String url) async {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return;
+    try {
+      await _client.functions.invoke(
+        'delete-oss-object',
+        body: jsonEncode({'object_url': trimmed}),
+      );
+    } catch (e) {
+      debugPrint('删除旧文件失败($trimmed): $e');
+    }
+  }
+
+  /// 取头像 / 背景图的上传地址。
+  ///
+  /// [ownerType] 只能是 `avatar` 或 `cover`，对应 OSS 里各自的目录。
+  Future<Map<String, dynamic>> getProfileUploadInfo({
+    required String ownerType,
+    required String ownerId,
+    required String filename,
+    required String contentType,
+  }) async {
+    try {
+      final resp = await _client.functions.invoke(
+        'get-oss-upload-url',
+        body: jsonEncode({
+          'filename': filename,
+          'contentType': contentType,
+          'owner_type': ownerType,
+          'owner_id': ownerId,
+        }),
+      );
+      final data = resp.data as Map<String, dynamic>?;
+      if (data == null) throw Exception('获取上传地址失败');
+      return data;
+    } on FunctionException catch (fe) {
+      throw Exception('Edge Function 调用失败 (${fe.status}): ${fe.toString()}');
+    }
+  }
+
   /// 更新媒体记录
   Future<void> updateMedia(String mediaId, Map<String, dynamic> updates) async {
     try {
