@@ -310,7 +310,7 @@ class _ProfilePageState extends State<ProfilePage>
 
   /// 头部：加高的封面（底部渐进模糊 + 渐黑）、右下角头像、大号昵称、签名、地点。
   ///
-  /// 封面从 124 拉到 196：下沿正好落在昵称上方，
+  /// 封面高度用 [AppSize.profileCover]，下沿正好落在昵称上方，
   /// 中间清晰、靠下越来越模糊并压暗，边缘再化进页面底色。
   Widget _buildHeader() {
     final colors = context.colors;
@@ -320,7 +320,7 @@ class _ProfilePageState extends State<ProfilePage>
         : '雪友';
     final bio = profile?.bio?.trim() ?? '';
     final cover = profile?.backgroundUrl?.trim() ?? '';
-    const coverHeight = 196.0;
+    const coverHeight = AppSize.profileCover;
     const avatarSize = 74.0;
     const overlap = 30.0;
 

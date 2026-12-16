@@ -40,4 +40,11 @@ class AppSize {
 
   /// 评论头像。
   static const double avatarSmall = 32;
+
+  /// 个人主页封面展示高度。
+  static const double profileCover = 238;
+
+  /// 个人主页封面的裁剪比例，和上面展示高度的手机端比例对齐，
+  /// 这样裁完的图在主页上基本不需要二次裁切。
+  static const double profileCoverAspect = 3 / 2;
 }

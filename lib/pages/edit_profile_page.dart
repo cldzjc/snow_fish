@@ -114,7 +114,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         final croppedBytes = await cropImageWithUi(
           context,
           source,
-          aspectRatio: 16 / 9,
+          aspectRatio: AppSize.profileCoverAspect,
           title: '裁剪背景图',
         );
 
