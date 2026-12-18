@@ -13,6 +13,7 @@ import 'package:path/path.dart' as p;
 import 'package:flutter/foundation.dart';
 import 'supabase_client.dart';
 import 'models/media_model.dart';
+import 'utils/video_compress.dart';
 
 /// 不支持的视频格式异常
 class UnsupportedVideoException implements Exception {
@@ -137,7 +138,7 @@ class MediaService {
       }
     }
 
-    // 2. 压缩（如果是图片）
+    // 2. 压缩（图片重编码 / 视频浏览器端压成 720p）
     Uint8List bytes;
     if (mediaType == 'image' && file.bytes != null) {
       bytes = await compute(_compressImageBytesIsolate, {
@@ -155,15 +156,31 @@ class MediaService {
       bytes = await _readFileBytes(file);
     }
 
+    var effectiveMime = mimeType;
+    var uploadName = p.basename(file.name);
+
     // 压缩步骤会把图片重新编码成 JPEG，此时上报的 content-type 必须跟着改，
     // 否则 OSS 会按原扩展名（png/heic 等）标注 Content-Type，浏览器无法显示。
-    final effectiveMime = mediaType == 'image' && _looksLikeJpeg(bytes)
-        ? 'image/jpeg'
-        : mimeType;
+    if (mediaType == 'image' && _looksLikeJpeg(bytes)) {
+      effectiveMime = 'image/jpeg';
+    }
+
+    if (mediaType == 'video') {
+      // 浏览器支持 WebCodecs 就压成 720p H.264 再传；不支持 / 失败 / 压完反而更大，
+      // 一律静默上传原片。压缩后的字节整份替换原文件，OSS 里只会存在压缩版。
+      final compressed = await compressVideoBytes(bytes);
+      if (compressed != null &&
+          compressed.isNotEmpty &&
+          compressed.length < bytes.length) {
+        bytes = compressed;
+        effectiveMime = 'video/mp4';
+        uploadName = '${p.basenameWithoutExtension(file.name)}.mp4';
+      }
+    }
 
     // 3. 调用 Edge Function 获取上传 URL
     final uploadInfo = await _getUploadInfo(
-      filename: p.basename(file.name),
+      filename: uploadName,
       contentType: effectiveMime,
       entityType: 'entity', // 使用通用 entity_type
       ownerId: userId,

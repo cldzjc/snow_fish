@@ -73,6 +73,40 @@
         });
     })();
   </script>
+  <!--
+    视频压缩：把 WebCodecs 打包脚本（约 600KB）按需加载，只有真的要上传视频时才拉，
+    不拖慢首屏。浏览器不支持时脚本里会直接返回 null，Dart 侧照原样上传原片。
+  -->
+  <script>
+    window.__skneoVideoCompressPromise = null;
+    window.skneoCompressVideo = function (bytes, maxShortEdge, bitrate) {
+      if (window.__skneoVideoCompressRun) {
+        return window.__skneoVideoCompressRun(bytes, maxShortEdge, bitrate);
+      }
+      if (window.__skneoVideoCompressFailed) return Promise.resolve(null);
+      if (!window.__skneoVideoCompressPromise) {
+        window.__skneoVideoCompressPromise = new Promise(function (resolve, reject) {
+          var script = document.createElement('script');
+          script.src = '/vendor/skneo-video-compress.min.js';
+          script.async = true;
+          script.onload = function () {
+            if (window.__skneoVideoCompressRun) resolve();
+            else reject(new Error('video compress bundle missing'));
+          };
+          script.onerror = function () {
+            reject(new Error('video compress bundle failed to load'));
+          };
+          document.head.appendChild(script);
+        }).catch(function () {
+          window.__skneoVideoCompressFailed = true;
+        });
+      }
+      return window.__skneoVideoCompressPromise.then(function () {
+        if (!window.__skneoVideoCompressRun) return null;
+        return window.__skneoVideoCompressRun(bytes, maxShortEdge, bitrate);
+      });
+    };
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

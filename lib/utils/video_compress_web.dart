@@ -1,0 +1,32 @@
+import 'dart:js_interop';
+import 'dart:typed_data';
+
+/// 由 web/index.html 注入：负责按需加载打包脚本，再把字节交给 WebCodecs 处理。
+@JS('skneoCompressVideo')
+external JSPromise<JSAny?> _skneoCompressVideo(
+  JSUint8Array bytes,
+  JSNumber maxShortEdge,
+  JSNumber bitrate,
+);
+
+/// 短边上限 720，约 720p。
+const int _maxShortEdge = 720;
+
+/// 720p 目标码率约 2Mbps，15 秒 ≈ 3.5MB。
+const int _targetBitrate = 2000000;
+
+Future<Uint8List?> compressVideoBytes(Uint8List bytes) async {
+  try {
+    final result = await _skneoCompressVideo(
+      bytes.toJS,
+      _maxShortEdge.toJS,
+      _targetBitrate.toJS,
+    ).toDart;
+    if (result != null && result.isA<JSUint8Array>()) {
+      return (result as JSUint8Array).toDart;
+    }
+    return null;
+  } catch (_) {
+    return null;
+  }
+}
