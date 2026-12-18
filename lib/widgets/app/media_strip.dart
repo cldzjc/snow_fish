@@ -342,30 +342,29 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
                 child: VideoPlayer(controller),
               ),
             ),
-          // 播放按钮放右下角：不挡画面主体，暂停/未就绪时都只在角上出现。
-          if (!playing)
-            Positioned(
-              right: AppSpace.sm,
-              bottom: AppSpace.sm,
-              child: Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.55),
-                  shape: BoxShape.circle,
-                ),
-                child: const Padding(
-                  // 播放三角形视觉重心偏左，右移一点看起来才居中。
-                  padding: EdgeInsets.only(left: 2),
-                  child: Icon(
-                    AppIcons.play,
-                    color: Colors.white,
-                    size: 20,
-                  ),
+          // 播放按钮常驻右下角：静音自动播时也留一个进有声全屏的入口，不挡画面主体。
+          Positioned(
+            right: AppSpace.sm,
+            bottom: AppSpace.sm,
+            child: Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.55),
+                shape: BoxShape.circle,
+              ),
+              child: const Padding(
+                // 播放三角形视觉重心偏左，右移一点看起来才居中。
+                padding: EdgeInsets.only(left: 2),
+                child: Icon(
+                  AppIcons.play,
+                  color: Colors.white,
+                  size: 20,
                 ),
               ),
             ),
+          ),
           // 自动播放是静音的，给个角标说明，符合常见做法。
           if (playing)
             Positioned(

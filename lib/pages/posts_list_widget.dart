@@ -8,7 +8,9 @@ import '../services/feed_cache.dart';
 import '../services/like_stats_cache.dart';
 import '../services/my_profile_store.dart';
 import '../services/profile_cache.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../theme/app_typography.dart';
 import '../widgets/app/app_icons.dart';
 import '../widgets/app/app_state_views.dart';
 import '../widgets/app/board_top_section.dart';
@@ -473,13 +475,7 @@ class PostsListWidgetState extends State<PostsListWidget>
           }
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: AppSpace.xxl),
-            child: Center(
-              child: SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
+            child: Center(child: _LoadMoreIndicator()),
           );
         }
         return PostCard(
@@ -522,6 +518,72 @@ class PostsListWidgetState extends State<PostsListWidget>
           ),
         );
       },
+    );
+  }
+}
+
+/// 列表底部的「加载更多历史内容」小动画：三个点依次起伏。
+class _LoadMoreIndicator extends StatefulWidget {
+  const _LoadMoreIndicator();
+
+  @override
+  State<_LoadMoreIndicator> createState() => _LoadMoreIndicatorState();
+}
+
+class _LoadMoreIndicatorState extends State<_LoadMoreIndicator>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  double _dotOpacity(int index) {
+    final t = (_controller.value - index * 0.16) % 1.0;
+    final wave = t < 0.5 ? t * 2 : (1 - t) * 2;
+    return 0.25 + 0.75 * Curves.easeInOut.transform(wave.clamp(0.0, 1.0));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < 3; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                  child: Opacity(
+                    opacity: _dotOpacity(i),
+                    child: Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: colors.muted,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Text(
+          '正在加载更多历史内容',
+          style: AppText.caption.copyWith(color: colors.muted),
+        ),
+      ],
     );
   }
 }
