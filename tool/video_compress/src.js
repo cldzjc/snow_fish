@@ -34,6 +34,7 @@ async function tryTranscode(bytes, maxShortEdge, bitrate) {
 
     const shortEdgeLimit = clamp(Number(maxShortEdge) || 720, 240, 2160);
     const baseBitrate = clamp(Number(bitrate) || 2000000, 300000, 12000000);
+    let outDims = null;
 
     const conversion = await Conversion.init({
       input,
@@ -52,6 +53,7 @@ async function tryTranscode(bytes, maxShortEdge, bitrate) {
         const outShortEdge = Math.min(outWidth, outHeight);
         const areaFactor = clamp((outShortEdge / shortEdgeLimit) ** 2, 0.2, 1);
         const targetBitrate = Math.max(400000, Math.round(baseBitrate * areaFactor));
+        outDims = { width: outWidth, height: outHeight };
         return {
           width: outWidth,
           height: outHeight,
@@ -67,7 +69,12 @@ async function tryTranscode(bytes, maxShortEdge, bitrate) {
     if (!conversion.isValid) return null;
     await conversion.execute();
     const buffer = output.target.buffer;
-    return buffer ? new Uint8Array(buffer) : null;
+    if (!buffer) return null;
+    return {
+      bytes: new Uint8Array(buffer),
+      width: outDims ? outDims.width : null,
+      height: outDims ? outDims.height : null,
+    };
   } catch (error) {
     console.warn('skneo video transcode failed:', error);
     return null;
@@ -84,6 +91,8 @@ async function tryRemuxToMp4(bytes) {
     if (!videoTrack) return null;
     const videoCodec = await videoTrack.getCodec();
     if (videoCodec !== 'avc') return null;
+    const displayWidth = await videoTrack.getDisplayWidth();
+    const displayHeight = await videoTrack.getDisplayHeight();
 
     const audioTrack = await input.getPrimaryAudioTrack();
     const audioCodec = audioTrack ? await audioTrack.getCodec() : null;
@@ -103,7 +112,12 @@ async function tryRemuxToMp4(bytes) {
     if (!conversion.isValid) return null;
     await conversion.execute();
     const buffer = output.target.buffer;
-    return buffer ? new Uint8Array(buffer) : null;
+    if (!buffer) return null;
+    return {
+      bytes: new Uint8Array(buffer),
+      width: displayWidth || null,
+      height: displayHeight || null,
+    };
   } catch (error) {
     console.warn('skneo video remux failed:', error);
     return null;
@@ -117,6 +131,8 @@ async function compressVideo(bytes, maxShortEdge, bitrate) {
   return await tryRemuxToMp4(inputBytes);
 }
 
+// 返回 { bytes, width, height } 或 null；宽高会随 media.metadata 存库，
+// 信息流里视频卡片一开始就能按真实比例占位，不用等封面图或播放器。
 window.__skneoVideoCompressRun = async function (bytes, maxShortEdge, bitrate) {
   try {
     return await compressVideo(bytes, maxShortEdge, bitrate);

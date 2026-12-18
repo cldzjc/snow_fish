@@ -23,8 +23,22 @@ class MediaModel extends Equatable {
 
   /// 从 JSON 创建 MediaModel
   /// 上传时记下的文件体积（字节）。老数据没有这个字段，返回 null。
-  int? get sizeBytes {
-    final raw = metadata?['size_bytes'];
+  int? get sizeBytes => _metaInt('size_bytes');
+
+  /// 视频的显示宽高（压缩时记录）。没有记录的老视频返回 null。
+  int? get width => _metaInt('width');
+  int? get height => _metaInt('height');
+
+  /// 宽高比；拿不到尺寸时返回 null，由调用方决定兜底比例。
+  double? get aspectRatio {
+    final w = width;
+    final h = height;
+    if (w == null || h == null || w <= 0 || h <= 0) return null;
+    return w / h;
+  }
+
+  int? _metaInt(String key) {
+    final raw = metadata?[key];
     if (raw is int) return raw;
     if (raw is num) return raw.toInt();
     if (raw is String) return int.tryParse(raw);

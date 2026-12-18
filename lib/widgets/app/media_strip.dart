@@ -49,11 +49,15 @@ class AutoplayVideoPreview extends StatefulWidget {
     required this.media,
     required this.onOpen,
     required this.fit,
+    this.onAspectRatio,
   });
 
   final MediaModel media;
   final VoidCallback onOpen;
   final BoxFit fit;
+
+  /// 播放器拿到真实尺寸后回调宽高比，卡片用来修正排版。
+  final ValueChanged<double>? onAspectRatio;
 
   @override
   State<AutoplayVideoPreview> createState() => _AutoplayVideoPreviewState();
@@ -128,6 +132,8 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
     _controller = controller;
     try {
       await controller.initialize();
+      final videoRatio = controller.value.aspectRatio;
+      if (videoRatio > 0) widget.onAspectRatio?.call(videoRatio);
       await controller.setVolume(0);
       await controller.setLooping(true);
       if (!mounted) {
@@ -281,6 +287,21 @@ class MediaStrip extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        // 单条视频：按真实比例排版（类似 Threads）——
+        // 竖屏视频给一张限高的竖卡片靠左摆放，不再塞进固定高度的横向框里。
+        if (media.length == 1 && media.first.mediaType == 'video') {
+          final screenHeight = MediaQuery.sizeOf(context).height;
+          final maxHeight = (screenHeight * 0.62).clamp(240.0, 560.0);
+          return Align(
+            alignment: Alignment.centerLeft,
+            child: _AdaptiveVideoCard(
+              media: media.first,
+              maxWidth: constraints.maxWidth,
+              maxHeight: maxHeight,
+              onOpen: () => onOpenVideo(media.first),
+            ),
+          );
+        }
         final multiple = media.length > 1;
         final itemWidth = multiple
             ? constraints.maxWidth * itemWidthFactor
@@ -357,6 +378,121 @@ class MediaStrip extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// 单条视频的自适应卡片：按真实宽高比决定大小，超过最大高度就限高、靠左。
+class _AdaptiveVideoCard extends StatefulWidget {
+  const _AdaptiveVideoCard({
+    required this.media,
+    required this.maxWidth,
+    required this.maxHeight,
+    required this.onOpen,
+  });
+
+  final MediaModel media;
+  final double maxWidth;
+  final double maxHeight;
+  final VoidCallback onOpen;
+
+  @override
+  State<_AdaptiveVideoCard> createState() => _AdaptiveVideoCardState();
+}
+
+class _AdaptiveVideoCardState extends State<_AdaptiveVideoCard> {
+  static const double _fallbackRatio = 16 / 9;
+  double? _ratio;
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+
+  @override
+  void initState() {
+    super.initState();
+    _ratio = widget.media.aspectRatio;
+    if (_ratio == null) _probePoster();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AdaptiveVideoCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.media.url != widget.media.url) {
+      _stopProbe();
+      _ratio = widget.media.aspectRatio;
+      if (_ratio == null) _probePoster();
+    }
+  }
+
+  @override
+  void dispose() {
+    _stopProbe();
+    super.dispose();
+  }
+
+  /// 没有存宽高的老视频：用 OSS 截帧封面的尺寸反推比例（封面是整帧等比缩放）。
+  void _probePoster() {
+    final poster = videoPoster(widget.media.url);
+    if (poster.isEmpty) return;
+    final stream = CachedNetworkImageProvider(
+      poster,
+    ).resolve(ImageConfiguration.empty);
+    final listener = ImageStreamListener(
+      (info, _) {
+        final width = info.image.width;
+        final height = info.image.height;
+        if (!mounted || width <= 0 || height <= 0) return;
+        _stopProbe();
+        _useVideoRatio(width / height);
+      },
+      onError: (_, __) => _stopProbe(),
+    );
+    _stream = stream;
+    _listener = listener;
+    stream.addListener(listener);
+  }
+
+  void _stopProbe() {
+    final stream = _stream;
+    final listener = _listener;
+    if (stream != null && listener != null) stream.removeListener(listener);
+    _stream = null;
+    _listener = null;
+  }
+
+  void _useVideoRatio(double ratio) {
+    if (!mounted || ratio <= 0) return;
+    if (_ratio != null && (_ratio! - ratio).abs() < 0.01) return;
+    setState(() => _ratio = ratio);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = _ratio ?? _fallbackRatio;
+    var width = widget.maxWidth;
+    var height = width / ratio;
+    if (height > widget.maxHeight) {
+      height = widget.maxHeight;
+      width = height * ratio;
+    }
+    return Semantics(
+      button: true,
+      label: '播放视频',
+      child: GestureDetector(
+        onTap: widget.onOpen,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: AutoplayVideoPreview(
+              media: widget.media,
+              fit: BoxFit.cover,
+              onAspectRatio: _useVideoRatio,
+              onOpen: widget.onOpen,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -167,6 +167,8 @@ class MediaService {
       effectiveMime = 'image/jpeg';
     }
 
+    int? videoWidth;
+    int? videoHeight;
     if (mediaType == 'video') {
       // 浏览器支持 WebCodecs 就压成 720p H.264 再传；不支持 / 失败 / 压完反而更大，
       // 一律静默上传原片。压缩后的字节整份替换原文件，OSS 里只会存在压缩版。
@@ -175,11 +177,13 @@ class MediaService {
       final isQuickTime =
           mimeType == 'video/quicktime' || lowerName.endsWith('.mov');
       onProgress?.call('compressing', null);
-      final compressed = await compressVideoBytes(bytes);
+      final compressed = await compressVideo(bytes);
       if (compressed != null &&
-          compressed.isNotEmpty &&
-          (isQuickTime || compressed.length < bytes.length)) {
-        bytes = compressed;
+          compressed.bytes.isNotEmpty &&
+          (isQuickTime || compressed.bytes.length < bytes.length)) {
+        bytes = compressed.bytes;
+        videoWidth = compressed.width;
+        videoHeight = compressed.height;
         effectiveMime = 'video/mp4';
         uploadName = '${p.basenameWithoutExtension(file.name)}.mp4';
       } else if (isQuickTime) {
@@ -220,9 +224,14 @@ class MediaService {
       'sort_order': 0,
       // 体积记在库里：信息流判断「能不能自动播」就不用再发一次 HEAD，
       // 而 OSS 默认域名对 HEAD/Range 不发 CORS 头，那边根本问不出来。
+      // 宽高也一并存下：信息流里视频卡片要按真实比例排版。
       'metadata': {
         'size_bytes': bytes.length,
         'content_type': effectiveMime,
+        if (videoWidth != null && videoHeight != null) ...{
+          'width': videoWidth,
+          'height': videoHeight,
+        },
       },
       'created_at': DateTime.now().toUtc().toIso8601String(),
     };

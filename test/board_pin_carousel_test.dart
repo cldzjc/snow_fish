@@ -56,6 +56,8 @@ void main() {
       expect(find.text('置顶标题 0'), findsOneWidget);
       // 只有一条时不该出现可左右滑的 PageView。
       expect(find.byType(PageView), findsNothing);
+      // 置顶区和下面第一条帖子之间要有分割线。
+      expect(find.byType(Divider), findsOneWidget);
     });
 
     testWidgets('多条时可以左右滑动，并有分页指示器', (tester) async {

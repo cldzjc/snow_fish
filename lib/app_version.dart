@@ -3,7 +3,7 @@
 /// 每次发布到 Cloudflare 前手动递增：
 ///   1.0.1 → 1.0.2（修 bug）→ 1.1.0（加功能）→ 2.0.0（大改）
 /// 只允许追加，不要回退已发布过的编号。
-const String appVersion = '2.13.0';
+const String appVersion = '2.14.0';
 
 /// 本次版本包含的主要变更，便于对照线上是否为预期版本。
-const String appVersionNote = '置顶轮播与公告横幅加内存缓存不再闪；上传显示压缩/进度/重试阶段；60 秒无进度自动重试；视频 30fps 1.5Mbps 更小';
+const String appVersionNote = '视频卡片按真实比例自适应（竖屏不再塞进横框）；待审视频在管理中心可直接预览播放；置顶区下方补分割线';

@@ -114,73 +114,81 @@ class BoardPinCarouselState extends State<BoardPinCarousel> {
     // 桌面端没有触摸屏，需要额外的左右箭头（Flutter 默认不允许鼠标拖拽）。
     final showArrows = multiple && width >= _desktopBreakpoint;
 
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.sm),
-      child: Column(
-        children: [
-          SizedBox(
-            height: cardHeight,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: multiple
-                      ? ScrollConfiguration(
-                          // Web 默认 dragDevices 不含鼠标，不加这句桌面上拖不动。
-                          behavior: ScrollConfiguration.of(context).copyWith(
-                            dragDevices: const <PointerDeviceKind>{
-                              PointerDeviceKind.touch,
-                              PointerDeviceKind.mouse,
-                              PointerDeviceKind.stylus,
-                              PointerDeviceKind.trackpad,
-                            },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.sm),
+          child: Column(
+            children: [
+              SizedBox(
+                height: cardHeight,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: multiple
+                          ? ScrollConfiguration(
+                              // Web 默认 dragDevices 不含鼠标，不加这句桌面上拖不动。
+                              behavior: ScrollConfiguration.of(context).copyWith(
+                                dragDevices: const <PointerDeviceKind>{
+                                  PointerDeviceKind.touch,
+                                  PointerDeviceKind.mouse,
+                                  PointerDeviceKind.stylus,
+                                  PointerDeviceKind.trackpad,
+                                },
+                              ),
+                              child: PageView.builder(
+                                controller: _controller,
+                                itemCount: _pins.length,
+                                onPageChanged: (value) =>
+                                    setState(() => _index = value),
+                                itemBuilder: (context, i) =>
+                                    _buildCard(_pins[i]),
+                              ),
+                            )
+                          : _buildCard(_pins.first),
+                    ),
+                    if (showArrows) ...[
+                      if (_index > 0)
+                        Positioned(
+                          left: AppSpace.lg + 4,
+                          top: 0,
+                          bottom: 0,
+                          child: _ArrowButton(
+                            icon: AppIcons.back,
+                            onTap: () => _goTo(_index - 1),
                           ),
-                          child: PageView.builder(
-                            controller: _controller,
-                            itemCount: _pins.length,
-                            onPageChanged: (value) =>
-                                setState(() => _index = value),
-                            itemBuilder: (context, i) => _buildCard(_pins[i]),
+                        ),
+                      if (_index < _pins.length - 1)
+                        Positioned(
+                          right: AppSpace.lg + 4,
+                          top: 0,
+                          bottom: 0,
+                          child: _ArrowButton(
+                            icon: AppIcons.chevron,
+                            onTap: () => _goTo(_index + 1),
                           ),
-                        )
-                      : _buildCard(_pins.first),
+                        ),
+                    ],
+                  ],
                 ),
-                if (showArrows) ...[
-                  if (_index > 0)
-                    Positioned(
-                      left: AppSpace.lg + 4,
-                      top: 0,
-                      bottom: 0,
-                      child: _ArrowButton(
-                        icon: AppIcons.back,
-                        onTap: () => _goTo(_index - 1),
-                      ),
-                    ),
-                  if (_index < _pins.length - 1)
-                    Positioned(
-                      right: AppSpace.lg + 4,
-                      top: 0,
-                      bottom: 0,
-                      child: _ArrowButton(
-                        icon: AppIcons.chevron,
-                        onTap: () => _goTo(_index + 1),
-                      ),
-                    ),
-                ],
+              ),
+              if (multiple) ...[
+                const SizedBox(height: AppSpace.sm),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < _pins.length; i++)
+                      _Dot(active: i == _index),
+                  ],
+                ),
               ],
-            ),
+            ],
           ),
-          if (multiple) ...[
-            const SizedBox(height: AppSpace.sm),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < _pins.length; i++)
-                  _Dot(active: i == _index),
-              ],
-            ),
-          ],
-        ],
-      ),
+        ),
+        // 置顶区和第一条帖子之间补一条分割线，和帖子之间的分隔一致。
+        Divider(height: 1, thickness: 1, color: context.colors.line),
+      ],
     );
   }
 

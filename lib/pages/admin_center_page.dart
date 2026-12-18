@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../app_version.dart';
+import '../models/media_model.dart';
 import '../services/moderation_service.dart';
 import '../services/shutdown_service.dart';
 import '../supabase_client.dart';
@@ -15,8 +16,9 @@ import '../widgets/app/app_icons.dart';
 import '../widgets/app/app_sheet.dart';
 import '../widgets/app/app_state_views.dart';
 import '../widgets/app/app_tabs.dart';
+import '../widgets/app/media_strip.dart';
 import '../utils/error_text.dart';
-import '../utils/media_url.dart';
+import 'image_gallery_page.dart';
 import 'video_player_page.dart';
 
 class AdminCenterPage extends StatefulWidget {
@@ -474,17 +476,7 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
                 ],
                 if (urls.isNotEmpty) ...[
                   const SizedBox(height: AppSpace.md),
-                  SizedBox(
-                    height: 84,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: urls.length,
-                      separatorBuilder: (_, __) =>
-                          const SizedBox(width: AppSpace.sm),
-                      itemBuilder: (context, i) =>
-                          _PendingMediaThumb(url: urls[i]),
-                    ),
-                  ),
+                  _PendingMediaGallery(urls: urls),
                 ],
                 const SizedBox(height: AppSpace.md),
                 if (uploading)
@@ -751,69 +743,52 @@ class _AdminCenterPageState extends State<AdminCenterPage> {
   }
 }
 
-class _PendingMediaThumb extends StatelessWidget {
-  const _PendingMediaThumb({required this.url});
-  final String url;
+/// 待审内容的媒体预览。
+///
+/// 直接复用帖子里的 [MediaStrip]：视频会在审核列表里按真实比例显示封面并
+/// 静音自动播放，点一下进全屏播放页——管理员不用猜里面是什么就能审。
+class _PendingMediaGallery extends StatelessWidget {
+  const _PendingMediaGallery({required this.urls});
 
-  bool get _isVideo {
+  final List<String> urls;
+
+  static bool _isVideoUrl(String url) {
     final lower = url.toLowerCase();
-    return lower.contains('.mp4') || lower.contains('.mov');
+    return lower.contains('.mp4') ||
+        lower.contains('.mov') ||
+        lower.contains('.m4v') ||
+        lower.contains('.webm');
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    // 视频没有缩略图可用，用 OSS 截帧当封面；点开才能真正播。
-    final previewUrl = _isVideo
-        ? videoPoster(url, width: 400)
-        : mediaThumb(url, width: 168, crop: false);
-
-    return GestureDetector(
-      onTap: _isVideo
-          ? () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => VideoPlayerPage(url: url)),
-            )
-          : null,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.network(
-              previewUrl,
-              width: 84,
-              height: 84,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                width: 84,
-                height: 84,
-                color: colors.soft,
-                alignment: Alignment.center,
-                child: Icon(
-                  _isVideo ? AppIcons.video : AppIcons.image,
-                  color: colors.muted,
-                  size: 22,
-                ),
-              ),
-            ),
-            if (_isVideo)
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    AppIcons.play,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                ),
-              ),
-          ],
+    final now = DateTime.now();
+    final media = <MediaModel>[
+      for (var i = 0; i < urls.length; i++)
+        MediaModel(
+          id: 'pending-$i',
+          url: urls[i],
+          mediaType: _isVideoUrl(urls[i]) ? 'video' : 'image',
+          sortOrder: i,
+          createdAt: now,
         ),
+    ];
+    final imageUrls = media
+        .where((item) => item.mediaType != 'video')
+        .map((item) => item.url)
+        .toList();
+    return MediaStrip(
+      media: media,
+      onOpenImage: (_, index) => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              ImageGalleryPage(imageUrls: imageUrls, initialIndex: index),
+        ),
+      ),
+      onOpenVideo: (item) => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => VideoPlayerPage(url: item.url)),
       ),
     );
   }
