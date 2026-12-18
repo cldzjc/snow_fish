@@ -3,7 +3,7 @@
 /// 每次发布到 Cloudflare 前手动递增：
 ///   1.0.1 → 1.0.2（修 bug）→ 1.1.0（加功能）→ 2.0.0（大改）
 /// 只允许追加，不要回退已发布过的编号。
-const String appVersion = '2.14.6';
+const String appVersion = '2.14.7';
 
 /// 本次版本包含的主要变更，便于对照线上是否为预期版本。
-const String appVersionNote = '回退导致视频区域无法点击的透明遮罩；恢复静音自动播 + 点角标/播放图标进全屏';
+const String appVersionNote = '视频播放按钮移到右下角，改小圆角按钮样式，不再遮挡画面';

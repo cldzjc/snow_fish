@@ -342,18 +342,27 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
                 child: VideoPlayer(controller),
               ),
             ),
+          // 播放按钮放右下角：不挡画面主体，暂停/未就绪时都只在角上出现。
           if (!playing)
-            Center(
+            Positioned(
+              right: AppSpace.sm,
+              bottom: AppSpace.sm,
               child: Container(
-                padding: const EdgeInsets.all(10),
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.55),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  AppIcons.play,
-                  color: Colors.white,
-                  size: 26,
+                child: const Padding(
+                  // 播放三角形视觉重心偏左，右移一点看起来才居中。
+                  padding: EdgeInsets.only(left: 2),
+                  child: Icon(
+                    AppIcons.play,
+                    color: Colors.white,
+                    size: 20,
+                  ),
                 ),
               ),
             ),
