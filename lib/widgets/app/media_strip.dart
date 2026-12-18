@@ -8,6 +8,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_typography.dart';
 import '../../utils/media_url.dart';
+import '../../utils/video_element_tap.dart';
 import 'app_icons.dart';
 
 /// 当前正在自动播放的视频实例（全局只允许一个）。
@@ -44,6 +45,59 @@ void _reportVisibility(Object owner, double ratio) {
     _videoVisibility[owner] = ratio;
   }
   _recomputeActiveVideo();
+}
+
+/// 挂载中的自动播放预览：url -> 实例。
+///
+/// Flutter Web 的 `<video>` 是盖在画布上的 HTML 元素，会吃掉点击，所以由
+/// index.html 里的脚本把原生点击转发给 Dart，再按 url 找到这里对应的实例。
+final Map<String, Set<_AutoplayVideoPreviewState>> _videoTapTargets =
+    <String, Set<_AutoplayVideoPreviewState>>{};
+bool _videoTapBridgeReady = false;
+
+String _baseVideoUrl(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null) return url;
+  return uri.replace(query: '', fragment: '').toString();
+}
+
+void _ensureVideoTapBridge() {
+  if (_videoTapBridgeReady) return;
+  _videoTapBridgeReady = true;
+  registerVideoElementTapHandler(_handleNativeVideoTap);
+}
+
+void _registerVideoTapTarget(String url, _AutoplayVideoPreviewState state) {
+  _videoTapTargets.putIfAbsent(url, () => <_AutoplayVideoPreviewState>{}).add(
+    state,
+  );
+}
+
+void _unregisterVideoTapTarget(String url, _AutoplayVideoPreviewState state) {
+  final targets = _videoTapTargets[url];
+  if (targets == null) return;
+  targets.remove(state);
+  if (targets.isEmpty) _videoTapTargets.remove(url);
+}
+
+bool _handleNativeVideoTap(String url) {
+  Set<_AutoplayVideoPreviewState>? targets = _videoTapTargets[url];
+  if (targets == null) {
+    final base = _baseVideoUrl(url);
+    for (final entry in _videoTapTargets.entries) {
+      if (_baseVideoUrl(entry.key) == base) {
+        targets = entry.value;
+        break;
+      }
+    }
+  }
+  if (targets == null) return false;
+  for (final target in targets.toList()) {
+    if (!target.mounted || !target._isRouteCurrent) continue;
+    target._open();
+    return true;
+  }
+  return false;
 }
 
 /// 是否应该自动播放：只有当这条内容本身就是一条视频时。
@@ -96,6 +150,7 @@ class AutoplayVideoPreview extends StatefulWidget {
 class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
   VideoPlayerController? _controller;
   bool _ready = false;
+  bool _playing = false;
   bool _initStarted = false;
   ScrollPosition? _scroll;
   ModalRoute<dynamic>? _route;
@@ -108,6 +163,8 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
   void initState() {
     super.initState();
     activeFeedVideo.addListener(_onActiveChanged);
+    _ensureVideoTapBridge();
+    _registerVideoTapTarget(widget.media.url, this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _updateVisibility());
   }
 
@@ -117,10 +174,13 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
     if (oldWidget.media.url == widget.media.url) return;
     // 列表刷新后同一个位置换成了另一条视频：必须丢掉旧播放器，
     // 否则卡片会继续播旧视频，直到整页刷新才换过来。
+    _unregisterVideoTapTarget(oldWidget.media.url, this);
+    _registerVideoTapTarget(widget.media.url, this);
     _reportVisibility(this, 0);
     _controller?.dispose();
     _controller = null;
     _ready = false;
+    _playing = false;
     _initStarted = false;
     WidgetsBinding.instance.addPostFrameCallback((_) => _updateVisibility());
   }
@@ -174,6 +234,7 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
 
     final controller = VideoPlayerController.networkUrl(Uri.parse(mediaUrl));
     _controller = controller;
+    controller.addListener(_onControllerChanged);
     try {
       await controller.initialize();
       if (!mounted || widget.media.url != mediaUrl) {
@@ -213,10 +274,34 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
     }
   }
 
+  /// 播放器状态变化（开始/暂停播放）时同步中间的播放按钮和静音角标。
+  void _onControllerChanged() {
+    final playing = _ready && (_controller?.value.isPlaying ?? false);
+    if (playing == _playing) return;
+    _playing = playing;
+    if (mounted) setState(() {});
+  }
+
+  DateTime? _lastOpenAt;
+
+  void _open() {
+    // Flutter 的点击和原生 video 的点击可能同时到达，防抖避免连开两级页面。
+    final now = DateTime.now();
+    final last = _lastOpenAt;
+    if (last != null && now.difference(last) < const Duration(milliseconds: 700)) {
+      return;
+    }
+    _lastOpenAt = now;
+    // 进入全屏前先暂停，避免两路同时出声。
+    activeFeedVideo.value = null;
+    widget.onOpen();
+  }
+
   @override
   void dispose() {
     activeFeedVideo.removeListener(_onActiveChanged);
     _scroll?.removeListener(_updateVisibility);
+    _unregisterVideoTapTarget(widget.media.url, this);
     _reportVisibility(this, 0);
     _controller?.dispose();
     super.dispose();
@@ -225,14 +310,11 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
-    final playing = _ready && (controller?.value.isPlaying ?? false);
+    final playing = _ready && _playing;
 
     return GestureDetector(
-      onTap: () {
-        // 进入全屏前先暂停，避免两路同时出声。
-        activeFeedVideo.value = null;
-        widget.onOpen();
-      },
+      behavior: HitTestBehavior.opaque,
+      onTap: _open,
       child: Stack(
         fit: StackFit.expand,
         children: [

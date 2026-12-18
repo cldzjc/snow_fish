@@ -78,6 +78,54 @@
       setInterval(scan, 1500);
     })();
   </script>
+  <!--
+    有些浏览器（尤其 iOS Safari）即使 pointer-events: none 也会把点击留在 <video> 上。
+    这里在捕获阶段再兜一层：原生点击/触摸落在 video 上时，把它的地址交给 Dart，
+    由 Dart 打开全屏播放页；Dart 返回 false（例如全屏播放页自己）就不干预。
+  -->
+  <script>
+    (function () {
+      var lastHandled = 0;
+      function findVideo(event) {
+        var path = event.composedPath ? event.composedPath() : null;
+        if (path) {
+          for (var i = 0; i < path.length; i++) {
+            var node = path[i];
+            if (node && node.tagName === 'VIDEO') return node;
+          }
+        }
+        var target = event.target;
+        if (target && target.tagName === 'VIDEO') return target;
+        return null;
+      }
+      function handle(event) {
+        var handler = window.__skneoOnVideoElementTap;
+        if (typeof handler !== 'function') return;
+        var video = findVideo(event);
+        if (!video) return;
+        var url = video.currentSrc || video.src || '';
+        if (!url) return;
+        var now = Date.now();
+        if (now - lastHandled < 700) return;
+        var handled = false;
+        try {
+          handled = handler(url) === true;
+        } catch (e) {
+          handled = false;
+        }
+        if (!handled) return;
+        lastHandled = now;
+        if (event.cancelable) event.preventDefault();
+      }
+      document.addEventListener('click', handle, true);
+      document.addEventListener(
+        'touchend',
+        handle,
+        { capture: true, passive: false }
+      );
+      document.addEventListener('pointerup', handle, true);
+    })();
+  </script>
 </head>
 <body>
   <!--
