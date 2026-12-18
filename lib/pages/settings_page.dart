@@ -14,6 +14,7 @@ import '../widgets/app/app_icons.dart';
 import 'admin_banner_page.dart';
 import 'admin_center_page.dart';
 import 'admin_pin_page.dart';
+import 'admin_stats_page.dart';
 import 'legal_page.dart';
 
 /// 个人主页右上角齿轮进入的设置。
@@ -130,6 +131,13 @@ class _SettingsPageState extends State<SettingsPage> {
           // 真正的权限在数据库 RLS 和 RPC 里，这里只是不给普通用户看到一个点不动的菜单。
           if (admin) ...[
             _sectionLabel('管理'),
+            _Row(
+              label: '数据看板',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AdminStatsPage()),
+              ),
+            ),
             _Row(
               label: '内容治理中心',
               onTap: () => Navigator.push(
