@@ -35,12 +35,13 @@ class BoardTopSectionState extends State<BoardTopSection> {
   final GlobalKey<BoardPinCarouselState> _pinKey =
       GlobalKey<BoardPinCarouselState>();
 
-  /// 下拉刷新时把横幅和置顶一起换新。
+  /// 下拉刷新时把横幅和置顶一起换新（置顶强制跳过缓存）。
   Future<void> refresh() async {
     await Future.wait<void>([
       if (_bannerKey.currentState != null)
         _bannerKey.currentState!.refresh(),
-      if (_pinKey.currentState != null) _pinKey.currentState!.refresh(),
+      if (_pinKey.currentState != null)
+        _pinKey.currentState!.refresh(force: true),
     ]);
   }
 

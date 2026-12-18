@@ -53,6 +53,7 @@ class BoardPinCarouselState extends State<BoardPinCarousel> {
   @override
   void initState() {
     super.initState();
+    _applyCached();
     refresh();
   }
 
@@ -61,7 +62,20 @@ class BoardPinCarouselState extends State<BoardPinCarousel> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.section != widget.section) {
       _index = 0;
+      _pins = const <BoardPin>[];
+      _loaded = false;
+      _applyCached();
       refresh();
+    }
+  }
+
+  /// 从内存缓存里先拿一份，列表项被回收后滚回来时不会先消失再蹦出来。
+  void _applyCached() {
+    if (widget.loadPins != null) return;
+    final cached = BoardPinService.cachedForSection(widget.section);
+    if (cached != null) {
+      _pins = cached;
+      _loaded = true;
     }
   }
 
@@ -71,8 +85,11 @@ class BoardPinCarouselState extends State<BoardPinCarousel> {
     super.dispose();
   }
 
-  Future<void> refresh() async {
-    final loader = widget.loadPins ?? BoardPinService.fetchForSection;
+  Future<void> refresh({bool force = false}) async {
+    final loader =
+        widget.loadPins ??
+        (String section) =>
+            BoardPinService.fetchForSection(section, force: force);
     final pins = await loader(widget.section);
     if (!mounted) return;
     final changed = pins.length != _pins.length;

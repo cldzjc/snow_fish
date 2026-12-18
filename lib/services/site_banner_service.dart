@@ -49,6 +49,21 @@ class SiteBannerService {
 
   static final SupabaseClient _client = Supabase.instance.client;
 
+  /// 最近一次成功读到的生效公告，让横幅被滚出屏幕再回来时不闪。
+  static SiteBanner? _cached;
+  static DateTime? _cachedAt;
+  static const Duration _cacheTtl = Duration(minutes: 10);
+
+  /// 同步读取上一次的公告（可能为空），用于横幅组件重新挂载时的首帧。
+  static SiteBanner? cachedActive({String? section}) {
+    final banner = _cached;
+    final at = _cachedAt;
+    if (banner == null || at == null) return null;
+    if (DateTime.now().difference(at) > _cacheTtl) return null;
+    if (section != null && !banner.covers(section)) return null;
+    return banner;
+  }
+
   /// 让所有已挂载的公告横幅重新拉一次。
   ///
   /// 用在首页切换板块时：公告是低频运营内容，不轮询，但刚发布完切过去
@@ -73,16 +88,30 @@ class SiteBannerService {
           .order('starts_at', ascending: false)
           .limit(1);
       final list = List<Map<String, dynamic>>.from(rows as List);
-      if (list.isEmpty) return null;
+      if (list.isEmpty) {
+        _cached = null;
+        _cachedAt = null;
+        return null;
+      }
       final banner = SiteBanner.fromJson(list.first);
-      if (banner.content.isEmpty) return null;
+      if (banner.content.isEmpty) {
+        _cached = null;
+        _cachedAt = null;
+        return null;
+      }
       final expires = banner.expiresAt;
-      if (expires != null && expires.isBefore(DateTime.now())) return null;
+      if (expires != null && expires.isBefore(DateTime.now())) {
+        _cached = null;
+        _cachedAt = null;
+        return null;
+      }
+      _cached = banner;
+      _cachedAt = DateTime.now();
       if (section != null && !banner.covers(section)) return null;
       return banner;
     } catch (error) {
       debugPrint('读取公告失败: $error');
-      return null;
+      return cachedActive(section: section);
     }
   }
 

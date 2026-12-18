@@ -38,6 +38,13 @@ class SiteBannerBarState extends State<SiteBannerBar> {
     super.initState();
     BannerDismissStore.dismissedTick.addListener(_onDismissedElsewhere);
     SiteBannerService.refreshTick.addListener(_onRefreshRequested);
+    // 先拿内存缓存垫一下首帧，避免滚出屏幕再回来时横幅先消失再冒出来。
+    if (widget.loadBanner == null) {
+      final cached = SiteBannerService.cachedActive(section: widget.section);
+      if (cached != null && !BannerDismissStore.isDismissedSync(cached.id)) {
+        _banner = cached;
+      }
+    }
     refresh();
   }
 

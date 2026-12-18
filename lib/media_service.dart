@@ -24,6 +24,12 @@ class UnsupportedVideoException implements Exception {
   String toString() => message;
 }
 
+/// 媒体处理阶段回调。
+///
+/// [phase]：`compressing` 压缩中 / `uploading` 上传中 / `retrying` 重试中；
+/// [progress]：0..1，压缩阶段为 null。
+typedef MediaUploadProgress = void Function(String phase, double? progress);
+
 /// 视频上传上限。
 ///
 /// 浏览器端会先把视频压成 720p H.264，但原文件仍然要先读进浏览器内存再解码，
@@ -71,6 +77,7 @@ class MediaService {
     required String entityId,
     int maxWidth = 1080,
     int quality = 80,
+    MediaUploadProgress? onProgress,
   }) async {
     // 检查是否为第三方应用视频
     final mimeType = lookupMimeType(file.name) ?? 'application/octet-stream';
@@ -100,6 +107,7 @@ class MediaService {
       entityId: entityId,
       maxWidth: maxWidth,
       quality: quality,
+      onProgress: onProgress,
     );
   }
 
@@ -110,6 +118,7 @@ class MediaService {
     required String entityId,
     required int maxWidth,
     required int quality,
+    MediaUploadProgress? onProgress,
   }) async {
     final mimeType = lookupMimeType(file.name) ?? 'application/octet-stream';
     final mediaType = mimeType.startsWith('image') ? 'image' : 'video';
@@ -165,6 +174,7 @@ class MediaService {
       final lowerName = file.name.toLowerCase();
       final isQuickTime =
           mimeType == 'video/quicktime' || lowerName.endsWith('.mov');
+      onProgress?.call('compressing', null);
       final compressed = await compressVideoBytes(bytes);
       if (compressed != null &&
           compressed.isNotEmpty &&
@@ -190,6 +200,7 @@ class MediaService {
       entityType: 'entity', // 使用通用 entity_type
       ownerId: userId,
       entityId: entityId,
+      onProgress: onProgress,
     );
     final publicUrl = uploadInfo['publicUrl'];
     if (publicUrl == null) {
@@ -413,11 +424,15 @@ class MediaService {
     required String entityType,
     required String ownerId,
     String? entityId,
+    MediaUploadProgress? onProgress,
   }) async {
     const int maxAttempts = 3;
     Object? lastError;
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
+        if (attempt > 1) {
+          onProgress?.call('retrying', attempt / maxAttempts);
+        }
         final uploadInfo = await _getUploadInfo(
           filename: filename,
           contentType: contentType,
@@ -429,7 +444,17 @@ class MediaService {
         if (uploadUrl.isEmpty || uploadInfo['publicUrl'] == null) {
           throw Exception('上传信息不完整');
         }
-        await _putToOss(uploadUrl, bytes, contentType);
+        await _putToOss(
+          uploadUrl,
+          bytes,
+          contentType,
+          onProgress: (sent, total) {
+            onProgress?.call(
+              'uploading',
+              total > 0 ? (sent / total).clamp(0.0, 1.0) : null,
+            );
+          },
+        );
         return uploadInfo;
       } catch (e) {
         lastError = e;
@@ -446,20 +471,35 @@ class MediaService {
   ///
   /// 这里**不能设 connectTimeout**：dio 的 Web 适配器会把 XHR 的 timeout
   /// 设成 connectTimeout + receiveTimeout，之前只设了 connectTimeout=30s，
-  /// 等于给整个上传加了 30 秒上限 —— 67MB 的视频必定在 30 秒时被掐断。
-  /// 现在只给一个宽松的整体上限（15 分钟），让移动网络慢慢传完。
+  /// 等于给整个上传加了 30 秒上限。现在只给一个宽松的整体上限，
+  /// 同时用「连续 60 秒没有任何上传进度」来判定卡死，避免真的挂 15 分钟。
   Future<void> _putToOss(
     String uploadUrl,
     Uint8List bytes,
-    String contentType,
-  ) async {
+    String contentType, {
+    void Function(int sent, int total)? onProgress,
+  }) async {
     final dio = Dio();
     dio.options.sendTimeout = const Duration(minutes: 15);
     dio.options.receiveTimeout = const Duration(minutes: 15);
+    final cancelToken = CancelToken();
+    var lastProgressAt = DateTime.now();
+    final stallTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (DateTime.now().difference(lastProgressAt) > const Duration(seconds: 60)) {
+        if (!cancelToken.isCancelled) {
+          cancelToken.cancel('上传停滞超过 60 秒');
+        }
+      }
+    });
     try {
       final response = await dio.put(
         uploadUrl,
         data: bytes,
+        cancelToken: cancelToken,
+        onSendProgress: (sent, total) {
+          lastProgressAt = DateTime.now();
+          onProgress?.call(sent, total > 0 ? total : bytes.length);
+        },
         options: Options(
           headers: {
             'content-type': contentType,
@@ -472,6 +512,7 @@ class MediaService {
       if (status == 200 || status == 201 || status == 204) return;
       throw Exception('上传返回非成功状态码: $status');
     } finally {
+      stallTimer.cancel();
       dio.close();
     }
   }

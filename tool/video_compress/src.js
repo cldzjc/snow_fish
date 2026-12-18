@@ -56,6 +56,7 @@ async function tryTranscode(bytes, maxShortEdge, bitrate) {
           width: outWidth,
           height: outHeight,
           fit: 'fill',
+          frameRate: 30,
           codec: 'avc',
           quality: new Quality({ bitrate: targetBitrate }),
         };

@@ -62,25 +62,52 @@ class BoardPinService {
 
   static final SupabaseClient _client = Supabase.instance.client;
 
+  /// 板块置顶的内存缓存。
+  ///
+  /// 置顶区是列表第一项，往下滑出屏幕后 State 被回收，滚回来会重新 init。
+  /// 没有缓存的话每次回来都要重新请求，中间会先缩成 0 高度再蹦出来。
+  /// 缓存 5 分钟，下拉刷新/切换板块后按需强制刷新。
+  static final Map<String, List<BoardPin>> _cache =
+      <String, List<BoardPin>>{};
+  static final Map<String, DateTime> _cachedAt = <String, DateTime>{};
+  static const Duration _cacheTtl = Duration(minutes: 5);
+
+  /// 同步读取缓存（没有则返回 null），用于重新挂载时首帧就有内容。
+  static List<BoardPin>? cachedForSection(String section) => _cache[section];
+
   /// 某个板块当前生效的置顶帖（按 pin_order 升序）。
   ///
-  /// 走 RPC 一次拿全（帖子 + 封面），失败时返回空列表：
-  /// 大图区是锦上添花，读不到就当没有，不能让首页报错。
-  static Future<List<BoardPin>> fetchForSection(String section) async {
+  /// 走 RPC 一次拿全（帖子 + 封面）。请求失败时沿用上一次成功的结果，
+  /// 连缓存也没有就返回空列表：大图区是锦上添花，读不到就当没有。
+  static Future<List<BoardPin>> fetchForSection(
+    String section, {
+    bool force = false,
+  }) async {
     if (section.isEmpty) return const <BoardPin>[];
+    final cached = _cache[section];
+    final cachedTime = _cachedAt[section];
+    if (!force &&
+        cached != null &&
+        cachedTime != null &&
+        DateTime.now().difference(cachedTime) < _cacheTtl) {
+      return cached;
+    }
     try {
       final result = await _client.rpc(
         'board_pins',
         params: {'p_section': section},
       );
-      if (result is! List) return const <BoardPin>[];
-      return result
+      if (result is! List) return cached ?? const <BoardPin>[];
+      final pins = result
           .map((row) => BoardPin.fromJson(Map<String, dynamic>.from(row as Map)))
           .where((pin) => pin.id.isNotEmpty)
           .toList(growable: false);
+      _cache[section] = pins;
+      _cachedAt[section] = DateTime.now();
+      return pins;
     } catch (error) {
       debugPrint('读取板块置顶失败($section): $error');
-      return const <BoardPin>[];
+      return cached ?? const <BoardPin>[];
     }
   }
 

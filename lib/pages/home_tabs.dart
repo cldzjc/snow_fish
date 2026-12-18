@@ -180,9 +180,12 @@ class _UploadBanner extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
               const SizedBox(width: AppSpace.sm),
-              Text(
-                '还有 $count 个媒体在上传，请不要关闭页面',
-                style: AppText.caption.copyWith(color: colors.muted),
+              ValueListenableBuilder<String?>(
+                valueListenable: UploadQueue.statusText,
+                builder: (context, status, _) => Text(
+                  status ?? '还有 $count 个媒体在上传，请不要关闭页面',
+                  style: AppText.caption.copyWith(color: colors.muted),
+                ),
               ),
             ],
           ),

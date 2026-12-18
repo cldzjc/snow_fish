@@ -30,6 +30,9 @@ class UploadQueue {
   /// 首页监听它做刷新，这样后台传完的图片不用用户手动下拉。
   static final ValueNotifier<int> finishedTick = ValueNotifier<int>(0);
 
+  /// 当前上传阶段文案（压缩中 / 上传中 42% / 重试中），给首页横幅显示。
+  static final ValueNotifier<String?> statusText = ValueNotifier<String?>(null);
+
   Future<void> _tail = Future<void>.value();
 
   /// 把一批文件排进队列，立刻返回。
@@ -75,6 +78,7 @@ class UploadQueue {
           pending.value = pending.value - 1;
         }
       }
+      statusText.value = null;
       if (revertOnTotalFailure && succeeded == 0) {
         await _discardEntity(entityId);
         showGlobalToast('上传失败，这条内容没有发出去');
@@ -118,6 +122,18 @@ class UploadQueue {
       entityId: entityId,
       maxWidth: maxWidth,
       quality: quality,
+      onProgress: (phase, progress) {
+        final text = switch (phase) {
+          'compressing' => '正在压缩视频，请不要关闭页面',
+          'uploading' =>
+            progress == null
+                ? '正在上传，请不要关闭页面'
+                : '正在上传 ${(progress * 100).clamp(0, 100).round()}%，请不要关闭页面',
+          'retrying' => '网络不稳，正在重试（${((progress ?? 0) * 3).round()}/3）',
+          _ => null,
+        };
+        if (text != null) statusText.value = text;
+      },
     );
   }
 

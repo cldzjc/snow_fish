@@ -12,8 +12,8 @@ external JSPromise<JSAny?> _skneoCompressVideo(
 /// 短边上限 720，约 720p。
 const int _maxShortEdge = 720;
 
-/// 720p 目标码率约 2Mbps，15 秒 ≈ 3.5MB。
-const int _targetBitrate = 2000000;
+/// 720p 目标码率约 1.5Mbps：15 秒 ≈ 2.8MB，够手机看，上传也快些。
+const int _targetBitrate = 1500000;
 
 Future<Uint8List?> compressVideoBytes(Uint8List bytes) async {
   try {

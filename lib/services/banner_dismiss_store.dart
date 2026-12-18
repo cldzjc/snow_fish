@@ -43,6 +43,13 @@ class BannerDismissStore {
     return ids.contains(bannerId);
   }
 
+  /// 同步判断，只给「缓存首帧」用：内存里还没读出来时一律当没关闭，
+  /// 随后的 refresh 会把真实状态修正回来。
+  static bool isDismissedSync(String bannerId) {
+    if (bannerId.isEmpty) return false;
+    return (_cache ?? const <String>{}).contains(bannerId);
+  }
+
   static Future<void> dismiss(String bannerId) async {
     if (bannerId.isEmpty) return;
     final ids = await _read();
