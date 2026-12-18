@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../media_service.dart';
 import '../utils/app_messenger.dart';
 import 'moderation_service.dart';
+import 'post_cache.dart';
 
 /// 后台媒体上传队列。
 ///
@@ -33,12 +35,15 @@ class UploadQueue {
   /// 把一批文件排进队列，立刻返回。
   ///
   /// [files] 为空时只跑一次审核（纯文字帖子 / 编辑后重新送审）。
+  /// [revertOnTotalFailure] 为新帖专用：所有文件都没传上去时，把刚建的帖子撤回，
+  /// 不让一条没有媒体的空帖变成「已发布」。
   void enqueue({
     required String entityId,
     required String userId,
     required List<PlatformFile> files,
     int maxWidth = 1080,
     int quality = 80,
+    bool revertOnTotalFailure = false,
   }) {
     if (files.isEmpty) {
       unawaited(_review(entityId));
@@ -47,6 +52,7 @@ class UploadQueue {
     pending.value += files.length;
     _tail = _tail.then((_) async {
       var failures = 0;
+      var succeeded = 0;
       var explained = false;
       for (final file in files) {
         try {
@@ -57,6 +63,7 @@ class UploadQueue {
             maxWidth: maxWidth,
             quality: quality,
           );
+          succeeded++;
         } catch (error) {
           failures++;
           debugPrint('后台媒体上传失败(${file.name}): $error');
@@ -68,6 +75,12 @@ class UploadQueue {
           pending.value = pending.value - 1;
         }
       }
+      if (revertOnTotalFailure && succeeded == 0) {
+        await _discardEntity(entityId);
+        showGlobalToast('上传失败，这条内容没有发出去');
+        finishedTick.value++;
+        return;
+      }
       if (failures > 0) {
         failed.value += failures;
         if (!explained) showGlobalToast('有 $failures 个文件上传失败');
@@ -77,6 +90,19 @@ class UploadQueue {
       // 不管成功几个，都让服务端重新判一次：有图才会走图片审核。
       await _review(entityId);
     });
+  }
+
+  /// 上传全失败时把刚建的 pending 帖子删掉，避免留下一条没有媒体的空帖。
+  Future<void> _discardEntity(String entityId) async {
+    try {
+      await Supabase.instance.client
+          .from('entities')
+          .delete()
+          .eq('id', entityId);
+      PostCache.invalidate(entityId);
+    } catch (error) {
+      debugPrint('清理上传失败的帖子失败: $error');
+    }
   }
 
   Future<void> _uploadOne({

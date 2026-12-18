@@ -3,6 +3,7 @@
 import '../models/refresh_result.dart';
 import '../services/board_pin_service.dart';
 import '../services/my_profile_store.dart';
+import '../services/site_banner_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app/app_tabs.dart';
 import '../widgets/app/brand_mark.dart';
@@ -69,6 +70,8 @@ class _HomePageState extends State<HomePage>
     homeActivityTabActive.value = index == 2;
     homeCircleTabActive.value = index == 1;
     revealChrome();
+    // 公告横幅可能刚被管理员更新：切换板块时让各板块的横幅重新读一次。
+    SiteBannerService.requestRefresh();
   }
 
   /// Tab 文案：中间那个显示当前浏览的圈，没入圈时是「?圈」。

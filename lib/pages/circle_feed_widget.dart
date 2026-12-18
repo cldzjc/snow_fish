@@ -67,9 +67,13 @@ class CircleFeedWidgetState extends State<CircleFeedWidget> {
     setState(() {});
   }
 
-  /// 下拉刷新当前圈子；未入圈时不刷新。
+  /// 下拉刷新当前圈子；未入圈时刷新一次资料（也许刚入圈）。
   Future<RefreshResult?> refreshNow() async {
-    if (MyProfileStore.circle == null) return null;
+    if (MyProfileStore.circle == null) {
+      await MyProfileStore.load(force: true);
+      if (mounted) _syncActive();
+      return null;
+    }
     return _feedKey.currentState?.refreshNow();
   }
 
@@ -104,22 +108,23 @@ class CircleFeedWidgetState extends State<CircleFeedWidget> {
     final active = activeCircleForPublish.value ?? membership.district;
     final scope = CircleRepository.instance.scopeIds(active);
 
-    return Column(
-      children: [
-        SizedBox(height: widget.topInset),
-        CircleHeaderBar(onOpenSettings: _openSettings),
-        Divider(height: 1, color: context.colors.line),
-        Expanded(
-          child: PostsListWidget(
-            key: _feedKey,
-            circleIds: scope,
-            pinSection: BoardSection.circle(active.id),
-            showBanner: true,
-            emptyTitle: '${active.name}还没有帖子',
-            emptyDescription: '来发第一条，让同圈雪友看到。',
-          ),
-        ),
-      ],
+    // 圈子栏放进列表里跟着一起滚：这样在栏位区域下拉也能触发首页的
+    // 下拉刷新，和其它两个板块的手感一致。
+    return PostsListWidget(
+      key: _feedKey,
+      topInset: widget.topInset,
+      circleIds: scope,
+      pinSection: BoardSection.circle(active.id),
+      showBanner: true,
+      header: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleHeaderBar(onOpenSettings: _openSettings),
+          Divider(height: 1, color: context.colors.line),
+        ],
+      ),
+      emptyTitle: '${active.name}还没有帖子',
+      emptyDescription: '来发第一条，让同圈雪友看到。',
     );
   }
 

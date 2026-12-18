@@ -26,9 +26,10 @@ class UnsupportedVideoException implements Exception {
 
 /// 视频上传上限。
 ///
-/// 视频不做压缩，是原文件直传 OSS，所以必须在客户端先挡住过大的文件，
-/// 否则移动网络下会挂几分钟然后失败。100MB 对滑雪社区的短视频够用。
-const int maxVideoBytes = 100 * 1024 * 1024;
+/// 浏览器端会先把视频压成 720p H.264，但原文件仍然要先读进浏览器内存再解码，
+/// 手机上太大的文件有内存被打爆的风险；不支持 WebCodecs 的浏览器则会真的上传原片。
+/// 200MB 对 1 分钟 1080p 或 30 秒 4K 足够，再大请让用户先裁剪。
+const int maxVideoBytes = 200 * 1024 * 1024;
 
 /// 媒体服务类
 /// 统一处理：选择 -> 压缩 -> 上传 -> 入库
@@ -86,20 +87,12 @@ class MediaService {
     if (isVideo && file.size > maxVideoBytes) {
       final mb = (file.size / 1024 / 1024).toStringAsFixed(0);
       throw UnsupportedVideoException(
-        '视频 ${mb}MB 太大了，请控制在 100MB 以内（可以先用手机自带相册裁剪一下）。',
+        '视频 ${mb}MB 太大了，请控制在 200MB 以内（发布时会自动压成 720p）。',
       );
     }
 
-    // iPhone 默认用 HEVC 编码拍视频，容器是 .mov。浏览器基本都解不了 HEVC，
-    // 与其让它传上去谁都播不出来，不如在选完文件时就说明白。
-    if (isVideo &&
-        (mimeType == 'video/quicktime' ||
-            fileName.endsWith('.mov'))) {
-      throw UnsupportedVideoException(
-        '这段视频是 .MOV 格式（iPhone 默认），浏览器里大多无法播放。'
-        '请在相册里「编辑 → 存储为新剪辑」或用其他 App 导出成 MP4 再上传。',
-      );
-    }
+    // .MOV 不再在选文件时一刀切拒绝：浏览器端会先尝试转成 720p 的 MP4，
+    // 转不了（比如安卓 Chrome 解不了 HEVC）才在 _uploadFileToEntity 里报错。
 
     return _uploadFileToEntity(
       file: file,
@@ -168,35 +161,40 @@ class MediaService {
     if (mediaType == 'video') {
       // 浏览器支持 WebCodecs 就压成 720p H.264 再传；不支持 / 失败 / 压完反而更大，
       // 一律静默上传原片。压缩后的字节整份替换原文件，OSS 里只会存在压缩版。
+      // .MOV 例外：原片浏览器多半播不了，压不了时宁可直接报错也不上传死文件。
+      final lowerName = file.name.toLowerCase();
+      final isQuickTime =
+          mimeType == 'video/quicktime' || lowerName.endsWith('.mov');
       final compressed = await compressVideoBytes(bytes);
       if (compressed != null &&
           compressed.isNotEmpty &&
-          compressed.length < bytes.length) {
+          (isQuickTime || compressed.length < bytes.length)) {
         bytes = compressed;
         effectiveMime = 'video/mp4';
         uploadName = '${p.basenameWithoutExtension(file.name)}.mp4';
+      } else if (isQuickTime) {
+        throw UnsupportedVideoException(
+          '这段 .MOV 视频浏览器端转不了（可能是 HEVC 编码），'
+          '请在相册里导出成 MP4 再上传。',
+        );
       }
     }
 
-    // 3. 调用 Edge Function 获取上传 URL
-    final uploadInfo = await _getUploadInfo(
+    // 3. 取签名地址并上传到 OSS：失败会自动重试，每次重试都拿新的签名地址
+    //    （OSS 链接 60 秒就过期，重试旧地址必然 403）。
+    print('   ☁️ 上传到 OSS...');
+    final uploadInfo = await _uploadWithRetry(
+      bytes: bytes,
       filename: uploadName,
       contentType: effectiveMime,
       entityType: 'entity', // 使用通用 entity_type
       ownerId: userId,
       entityId: entityId,
     );
-
-    final uploadUrl = uploadInfo['uploadUrl'];
     final publicUrl = uploadInfo['publicUrl'];
-
-    if (uploadUrl == null || publicUrl == null) {
+    if (publicUrl == null) {
       throw Exception('上传信息不完整');
     }
-
-    // 4. 上传到 OSS
-    print('   ☁️ 上传到 OSS...');
-    await _uploadFileBytes(bytes, uploadUrl, effectiveMime);
     print('   ✅ OSS 上传成功');
 
     // 5. 向 media 表插入记录，关联到 entity_id
@@ -404,76 +402,77 @@ class MediaService {
     throw Exception('File bytes unavailable for ${file.name}');
   }
 
-  /// 上传文件字节到 OSS（流式 + 重试机制）
-  /// 最多重试 10 次，采用指数退避策略
-  Future<void> _uploadFileBytes(
-    Uint8List bytes,
+  /// 取签名地址并 PUT 到 OSS，最多试 3 次。
+  ///
+  /// 每次重试都重新调一次 get-oss-upload-url：它生成的签名 60 秒就过期，
+  /// 复用旧地址的话第二次尝试会直接 403。
+  Future<Map<String, dynamic>> _uploadWithRetry({
+    required Uint8List bytes,
+    required String filename,
+    required String contentType,
+    required String entityType,
+    required String ownerId,
+    String? entityId,
+  }) async {
+    const int maxAttempts = 3;
+    Object? lastError;
+    for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        final uploadInfo = await _getUploadInfo(
+          filename: filename,
+          contentType: contentType,
+          entityType: entityType,
+          ownerId: ownerId,
+          entityId: entityId,
+        );
+        final uploadUrl = uploadInfo['uploadUrl']?.toString() ?? '';
+        if (uploadUrl.isEmpty || uploadInfo['publicUrl'] == null) {
+          throw Exception('上传信息不完整');
+        }
+        await _putToOss(uploadUrl, bytes, contentType);
+        return uploadInfo;
+      } catch (e) {
+        lastError = e;
+        debugPrint('上传第 $attempt/$maxAttempts 次失败: $e');
+        if (attempt < maxAttempts) {
+          await Future<void>.delayed(Duration(seconds: attempt * 2));
+        }
+      }
+    }
+    throw Exception('上传失败：$lastError');
+  }
+
+  /// 单次 PUT 到 OSS。
+  ///
+  /// 这里**不能设 connectTimeout**：dio 的 Web 适配器会把 XHR 的 timeout
+  /// 设成 connectTimeout + receiveTimeout，之前只设了 connectTimeout=30s，
+  /// 等于给整个上传加了 30 秒上限 —— 67MB 的视频必定在 30 秒时被掐断。
+  /// 现在只给一个宽松的整体上限（15 分钟），让移动网络慢慢传完。
+  Future<void> _putToOss(
     String uploadUrl,
+    Uint8List bytes,
     String contentType,
   ) async {
-    print('🔄 开始上传文件字节流:');
-    print('   总大小: ${bytes.length} bytes');
-    print('   URL: $uploadUrl');
-
-    int retryCount = 0;
-    const int maxRetries = 3;
-
-    while (retryCount < maxRetries) {
-      final dio = Dio();
-      dio.options.connectTimeout = const Duration(seconds: 30);
-      dio.options.sendTimeout = const Duration(seconds: 300);
-
-      try {
-        print('   🔄 上传尝试 ${retryCount + 1}/$maxRetries');
-
-        final response = await dio.put(
-          uploadUrl,
-          data: bytes, // 直接传递字节，而不是流
-          options: Options(
-            headers: {
-              'content-type': contentType,
-              'content-length': bytes.length.toString(),
-            },
-            validateStatus: (status) => status != null && status < 500,
-          ),
-        );
-
-        print('   响应状态码: ${response.statusCode}');
-
-        if (response.statusCode == 200 ||
-            response.statusCode == 201 ||
-            response.statusCode == 204) {
-          print('   ✅ 上传成功');
-          dio.close();
-          return; // 上传成功
-        } else {
-          throw Exception('上传返回非成功状态码: ${response.statusCode}');
-        }
-      } on DioException catch (e) {
-        retryCount++;
-        print('   ❌ DioException (${retryCount}/$maxRetries): ${e.message}');
-        dio.close();
-
-        if (retryCount >= maxRetries) {
-          throw Exception('网络环境持续异常，已重试 $maxRetries 次仍失败: ${e.message}');
-        }
-
-        // 指数退避
-        final delaySeconds = (retryCount * 2) + 5;
-        print('   ⏳ 等待 ${delaySeconds}s 后重试...');
-        await Future.delayed(Duration(seconds: delaySeconds));
-      } catch (e) {
-        retryCount++;
-        print('   ❌ 错误 (${retryCount}/$maxRetries): $e');
-        dio.close();
-
-        if (retryCount >= maxRetries) {
-          throw Exception('上传失败: $e');
-        }
-
-        final delaySeconds = (retryCount * 2) + 5;
-        await Future.delayed(Duration(seconds: delaySeconds));
-      }
+    final dio = Dio();
+    dio.options.sendTimeout = const Duration(minutes: 15);
+    dio.options.receiveTimeout = const Duration(minutes: 15);
+    try {
+      final response = await dio.put(
+        uploadUrl,
+        data: bytes,
+        options: Options(
+          headers: {
+            'content-type': contentType,
+            'content-length': bytes.length.toString(),
+          },
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      final status = response.statusCode ?? 0;
+      if (status == 200 || status == 201 || status == 204) return;
+      throw Exception('上传返回非成功状态码: $status');
+    } finally {
+      dio.close();
     }
   }
 

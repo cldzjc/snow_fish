@@ -49,6 +49,16 @@ class SiteBannerService {
 
   static final SupabaseClient _client = Supabase.instance.client;
 
+  /// 让所有已挂载的公告横幅重新拉一次。
+  ///
+  /// 用在首页切换板块时：公告是低频运营内容，不轮询，但刚发布完切过去
+  /// 应该立刻能看到，而不是停留在上次挂载时读到的旧值（可能为空）。
+  static final ValueNotifier<int> refreshTick = ValueNotifier<int>(0);
+
+  static void requestRefresh() {
+    refreshTick.value++;
+  }
+
   /// 当前正在展示的公告；没有时返回 null。
   ///
   /// RLS 已经把「未生效 / 已撤回 / 已过期」的行挡住了，

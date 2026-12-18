@@ -412,6 +412,7 @@ class _PublishPostPageState extends State<PublishPostPage> {
         entityId: post.id,
         userId: Supabase.instance.client.auth.currentUser!.id,
         files: _picked,
+        revertOnTotalFailure: isNew,
       );
 
       final messenger = ScaffoldMessenger.of(context);

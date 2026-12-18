@@ -31,11 +31,16 @@ class PostsListWidget extends StatefulWidget {
     this.emptyDescription,
     this.pinSection,
     this.showBanner = false,
+    this.header,
   });
 
   /// 列表顶部的留白（首页把顶栏做成浮层后，用它让首条内容落在顶栏下方）。
   /// 这段留白属于滚动内容，会和列表一起滚走，不会在顶部留下空白。
   final double topInset;
+
+  /// 列表最上方的自定义头（例如 ?圈 的当前圈子栏）。
+  /// 放进列表里一起滚动，这样在头部区域下拉也能触发下拉刷新。
+  final Widget? header;
 
   /// 非空时只展示这些圈子下的帖子；为空时是 sk社区。
   final List<String>? circleIds;
@@ -389,6 +394,8 @@ class PostsListWidgetState extends State<PostsListWidget>
       return const AppLoadingSkeleton();
     }
 
+    final hasHeader = widget.header != null;
+
     if (_error != null && _posts.isEmpty) {
       final message = _error!;
       final text = message.contains('network:')
@@ -396,25 +403,39 @@ class PostsListWidgetState extends State<PostsListWidget>
           : message.contains('permission:')
           ? '权限不足，无法加载内容'
           : '暂时没有加载出来';
-      return AppStateView(
-        icon: AppIcons.alert,
-        title: text,
-        description: '请检查网络后再试一次。',
-        actionLabel: '重新加载',
-        onAction: _loadInitial,
+      // 用可滚动容器包住错误态：这样下拉刷新依然可用，不会卡死在错误页。
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.only(top: widget.topInset),
+        children: [
+          if (hasHeader) widget.header!,
+          AppStateView(
+            icon: AppIcons.alert,
+            title: text,
+            description: '请检查网络后再试一次。',
+            actionLabel: '重新加载',
+            onAction: _loadInitial,
+          ),
+        ],
       );
     }
 
     // 置顶区是列表的第 0 项（有 pinSection 时才有），
     // 这样它会跟着内容一起滚走，不会长期占着首屏。
     final hasPin = (widget.pinSection ?? '').isNotEmpty;
-    final headerCount = hasPin ? 1 : 0;
+    final headerCount = (hasHeader ? 1 : 0) + (hasPin ? 1 : 0);
 
-    if (_posts.isEmpty && !hasPin) {
-      return AppStateView(
-        icon: AppIcons.mountain,
-        title: widget.emptyTitle ?? '还没有动态',
-        description: widget.emptyDescription ?? '留一点空白，等下一段雪上的故事。',
+    if (_posts.isEmpty && !hasPin && !hasHeader) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.only(top: widget.topInset),
+        children: [
+          AppStateView(
+            icon: AppIcons.mountain,
+            title: widget.emptyTitle ?? '还没有动态',
+            description: widget.emptyDescription ?? '留一点空白，等下一段雪上的故事。',
+          ),
+        ],
       );
     }
 
@@ -429,6 +450,7 @@ class PostsListWidgetState extends State<PostsListWidget>
       itemCount: headerCount + _posts.length + tailCount,
       itemBuilder: (context, index) {
         if (index < headerCount) {
+          if (hasHeader && index == 0) return widget.header!;
           return BoardTopSection(
             key: _topKey,
             section: widget.pinSection!,

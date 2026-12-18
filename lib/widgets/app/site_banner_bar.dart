@@ -37,13 +37,19 @@ class SiteBannerBarState extends State<SiteBannerBar> {
   void initState() {
     super.initState();
     BannerDismissStore.dismissedTick.addListener(_onDismissedElsewhere);
+    SiteBannerService.refreshTick.addListener(_onRefreshRequested);
     refresh();
   }
 
   @override
   void dispose() {
     BannerDismissStore.dismissedTick.removeListener(_onDismissedElsewhere);
+    SiteBannerService.refreshTick.removeListener(_onRefreshRequested);
     super.dispose();
+  }
+
+  void _onRefreshRequested() {
+    if (mounted) refresh();
   }
 
   /// 别的板块把这条公告叉掉了：这里同步收起，避免切换 Tab 后又冒出来。
