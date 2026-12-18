@@ -3,7 +3,7 @@
 /// 每次发布到 Cloudflare 前手动递增：
 ///   1.0.1 → 1.0.2（修 bug）→ 1.1.0（加功能）→ 2.0.0（大改）
 /// 只允许追加，不要回退已发布过的编号。
-const String appVersion = '2.14.4';
+const String appVersion = '2.14.5';
 
 /// 本次版本包含的主要变更，便于对照线上是否为预期版本。
-const String appVersionNote = '自动播放时不再残留中间播放按钮；原生 video 点击转发给 Dart，手机上点视频任意位置都能全屏播放';
+const String appVersionNote = '视频上方加透明点击遮罩，手机点视频本体任意位置即可进全屏播放；全屏页点画面可暂停/继续';

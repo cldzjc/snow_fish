@@ -46,42 +46,9 @@
   <title>skneo · sk社区</title>
   <link rel="manifest" href="manifest.json">
   <!--
-    信息流里的自动播放视频是 HTML <video> 平台视图，默认会吃掉点击事件，
-    导致只能点到 Flutter 画的播放小图标才能进全屏。这里让视频元素不接收指针事件，
-    点视频任意位置都能落到 Flutter 的 GestureDetector 上（我们没有用原生控件）。
-  -->
-  <script>
-    (function () {
-      var css =
-        'video, flt-platform-view, flt-platform-view-slot, flt-platform-view-slot slot { pointer-events: none !important; }';
-      function patch(root) {
-        if (!root) return;
-        try {
-          if (!root.querySelector('style[data-skneo-video-pe]')) {
-            var style = document.createElement('style');
-            style.setAttribute('data-skneo-video-pe', '1');
-            style.textContent = css;
-            (root.head || root).appendChild(style);
-          }
-        } catch (e) {}
-        var nodes = root.querySelectorAll ? root.querySelectorAll('*') : [];
-        for (var i = 0; i < nodes.length; i++) {
-          if (nodes[i].shadowRoot) patch(nodes[i].shadowRoot);
-        }
-      }
-      function scan() {
-        patch(document);
-      }
-      scan();
-      document.addEventListener('DOMContentLoaded', scan);
-      window.addEventListener('load', scan);
-      setInterval(scan, 1500);
-    })();
-  </script>
-  <!--
-    有些浏览器（尤其 iOS Safari）即使 pointer-events: none 也会把点击留在 <video> 上。
-    这里在捕获阶段再兜一层：原生点击/触摸落在 video 上时，把它的地址交给 Dart，
-    由 Dart 打开全屏播放页；Dart 返回 false（例如全屏播放页自己）就不干预。
+    兜底：如果点击直接落在 HTML <video> 上（例如透明遮罩未生效），把视频地址交给 Dart，
+    由 Dart 打开全屏播放页；Dart 返回 false 就不干预。正常情况由 Flutter 里的透明
+    VideoTapShield 遮罩层接收点击，不会走到这里。
   -->
   <script>
     (function () {

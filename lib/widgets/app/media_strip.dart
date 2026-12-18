@@ -10,6 +10,7 @@ import '../../theme/app_typography.dart';
 import '../../utils/media_url.dart';
 import '../../utils/video_element_tap.dart';
 import 'app_icons.dart';
+import 'video_tap_shield.dart';
 
 /// 当前正在自动播放的视频实例（全局只允许一个）。
 ///
@@ -391,6 +392,10 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
                 ),
               ),
             ),
+          // 视频就绪后，用一层透明 div 盖在 HTML video 上接收点击，
+          // 否则 iOS Safari 点视频本体时 Flutter 收不到手势。
+          if (_ready && controller != null)
+            const Positioned.fill(child: VideoTapShield()),
         ],
       ),
     );

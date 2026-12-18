@@ -3,6 +3,7 @@ import 'package:video_player/video_player.dart';
 
 import '../theme/app_typography.dart';
 import '../widgets/app/app_icons.dart';
+import '../widgets/app/video_tap_shield.dart';
 
 class VideoPlayerPage extends StatefulWidget {
   const VideoPlayerPage({super.key, required this.url});
@@ -172,6 +173,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                         size: 32,
                       ),
                     ),
+                  // 透明层盖在 video 上方，点视频任意位置都能触到 GestureDetector。
+                  const Positioned.fill(child: VideoTapShield()),
                 ],
               ),
             );
