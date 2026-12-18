@@ -429,6 +429,7 @@ class _MyContentPageState extends State<MyContentPage> {
           final profile = _profiles[item.userId];
           final isActivity = item.entityType.startsWith('activity_');
           return PostCard(
+            key: ValueKey<String>(item.id),
             post: item,
             authorName: profile?['nickname'] as String?,
             authorAvatar: profile?['avatar_url'] as String?,

@@ -10,11 +10,41 @@ import '../../theme/app_typography.dart';
 import '../../utils/media_url.dart';
 import 'app_icons.dart';
 
-/// 当前正在自动播放的视频（全局只允许一个）。
+/// 当前正在自动播放的视频实例（全局只允许一个）。
 ///
-/// 帖子卡片是列表项，来回滚动会同时存在多个实例；用一个全局标记保证
-/// 同一时刻只有一条视频在播，和 X 的行为一致。
-final ValueNotifier<String?> activeFeedVideo = ValueNotifier<String?>(null);
+/// 存的是实例身份而不是 url：同一个视频可能同时挂在信息流和详情页里，
+/// 按 url 判断会把两个实例都当成 active。
+final ValueNotifier<Object?> activeFeedVideo = ValueNotifier<Object?>(null);
+
+/// 每个视频实例上报的可见比例。滚动时统一选「露出最多」的那一个播放，
+/// 这样两个视频同时在屏幕里也不会互相抢着播。
+final Map<Object, double> _videoVisibility = <Object, double>{};
+
+void _recomputeActiveVideo() {
+  Object? best;
+  var bestRatio = 0.0;
+  _videoVisibility.forEach((owner, ratio) {
+    // 被其他页面盖住的视频不参与竞争，否则详情页的视频抢不到播放权。
+    if (owner is _AutoplayVideoPreviewState && !owner._isRouteCurrent) return;
+    if (ratio > bestRatio) {
+      bestRatio = ratio;
+      best = owner;
+    }
+  });
+  final chosen = bestRatio >= 0.5 ? best : null;
+  if (!identical(activeFeedVideo.value, chosen)) {
+    activeFeedVideo.value = chosen;
+  }
+}
+
+void _reportVisibility(Object owner, double ratio) {
+  if (ratio <= 0.05) {
+    if (_videoVisibility.remove(owner) == null) return;
+  } else {
+    _videoVisibility[owner] = ratio;
+  }
+  _recomputeActiveVideo();
+}
 
 /// 是否应该自动播放：只有当这条内容本身就是一条视频时。
 ///
@@ -68,8 +98,11 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
   bool _ready = false;
   bool _initStarted = false;
   ScrollPosition? _scroll;
+  ModalRoute<dynamic>? _route;
 
-  bool get _active => activeFeedVideo.value == widget.media.url;
+  bool get _active => identical(activeFeedVideo.value, this);
+
+  bool get _isRouteCurrent => _route == null || _route!.isCurrent;
 
   @override
   void initState() {
@@ -79,8 +112,23 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
   }
 
   @override
+  void didUpdateWidget(covariant AutoplayVideoPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.media.url == widget.media.url) return;
+    // 列表刷新后同一个位置换成了另一条视频：必须丢掉旧播放器，
+    // 否则卡片会继续播旧视频，直到整页刷新才换过来。
+    _reportVisibility(this, 0);
+    _controller?.dispose();
+    _controller = null;
+    _ready = false;
+    _initStarted = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateVisibility());
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _route = ModalRoute.of(context);
     final position = Scrollable.maybeOf(context)?.position;
     if (position != _scroll) {
       _scroll?.removeListener(_updateVisibility);
@@ -104,46 +152,53 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
 
   void _updateVisibility() {
     if (!mounted) return;
-    final ratio = _visibleRatio();
-    if (ratio >= 0.5) {
-      if (!_initStarted) {
-        _initStarted = true;
-        _init();
-      }
-      if (!_active) activeFeedVideo.value = widget.media.url;
-    } else if (ratio <= 0.15 && _active) {
-      activeFeedVideo.value = null;
+    final ratio = _isRouteCurrent ? _visibleRatio() : 0.0;
+    _reportVisibility(this, ratio);
+    if (ratio >= 0.5 && !_initStarted) {
+      _initStarted = true;
+      _init();
     }
   }
 
   Future<void> _init() async {
+    final mediaUrl = widget.media.url;
     // 太大的视频不自动播：下载一集要几十兆，滚动时会一直转圈。
     // 优先用上传时记在 media.metadata 里的体积，省掉一次网络请求。
-    final size = widget.media.sizeBytes ?? await _remoteSize(widget.media.url);
-    if (!mounted) return;
+    final size = widget.media.sizeBytes ?? await _remoteSize(mediaUrl);
+    if (!mounted || widget.media.url != mediaUrl) return;
     if (size != null && size > _autoplayMaxBytes) {
-      if (_active) activeFeedVideo.value = null;
+      // 不参与自动播放竞争，让屏幕里其他可播的视频顶上。
+      _reportVisibility(this, 0);
       return;
     }
 
-    final controller = VideoPlayerController.networkUrl(
-      Uri.parse(widget.media.url),
-    );
+    final controller = VideoPlayerController.networkUrl(Uri.parse(mediaUrl));
     _controller = controller;
     try {
       await controller.initialize();
+      if (!mounted || widget.media.url != mediaUrl) {
+        await controller.dispose();
+        return;
+      }
       final videoRatio = controller.value.aspectRatio;
       if (videoRatio > 0) widget.onAspectRatio?.call(videoRatio);
       await controller.setVolume(0);
       await controller.setLooping(true);
-      if (!mounted) {
+      if (!mounted || widget.media.url != mediaUrl) {
         await controller.dispose();
         return;
       }
       setState(() => _ready = true);
-      if (_active) await controller.play();
+      if (_active) {
+        try {
+          await controller.play();
+        } catch (_) {
+          // 浏览器拦截了自动播放：保留暂停画面和播放按钮，点开全屏播放即可。
+        }
+      }
     } catch (_) {
       // 解码失败时保持封面图，用户点开可以看到详细的错误提示。
+      _reportVisibility(this, 0);
       if (mounted) setState(() => _ready = false);
     }
   }
@@ -152,9 +207,9 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
     final controller = _controller;
     if (controller == null || !_ready) return;
     if (_active && !controller.value.isPlaying) {
-      controller.play();
+      controller.play().catchError((_) {});
     } else if (!_active && controller.value.isPlaying) {
-      controller.pause();
+      controller.pause().catchError((_) {});
     }
   }
 
@@ -162,7 +217,7 @@ class _AutoplayVideoPreviewState extends State<AutoplayVideoPreview> {
   void dispose() {
     activeFeedVideo.removeListener(_onActiveChanged);
     _scroll?.removeListener(_updateVisibility);
-    if (_active) activeFeedVideo.value = null;
+    _reportVisibility(this, 0);
     _controller?.dispose();
     super.dispose();
   }
@@ -295,6 +350,7 @@ class MediaStrip extends StatelessWidget {
           return Align(
             alignment: Alignment.centerLeft,
             child: _AdaptiveVideoCard(
+              key: ValueKey<String>(media.first.url),
               media: media.first,
               maxWidth: constraints.maxWidth,
               maxHeight: maxHeight,
@@ -341,11 +397,13 @@ class MediaStrip extends StatelessWidget {
                           width: itemWidth,
                           child: autoplay
                               ? AutoplayVideoPreview(
+                                  key: ValueKey<String>(item.url),
                                   media: item,
                                   fit: BoxFit.cover,
                                   onOpen: () => onOpenVideo(item),
                                 )
                               : _Preview(
+                                  key: ValueKey<String>(item.url),
                                   item: item,
                                   displayWidth: itemWidth,
                                 ),
@@ -385,6 +443,7 @@ class MediaStrip extends StatelessWidget {
 /// 单条视频的自适应卡片：按真实宽高比决定大小，超过最大高度就限高、靠左。
 class _AdaptiveVideoCard extends StatefulWidget {
   const _AdaptiveVideoCard({
+    super.key,
     required this.media,
     required this.maxWidth,
     required this.maxHeight,
@@ -498,7 +557,11 @@ class _AdaptiveVideoCardState extends State<_AdaptiveVideoCard> {
 }
 
 class _Preview extends StatelessWidget {
-  const _Preview({required this.item, required this.displayWidth});
+  const _Preview({
+    super.key,
+    required this.item,
+    required this.displayWidth,
+  });
 
   final MediaModel item;
   final double displayWidth;

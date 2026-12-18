@@ -215,6 +215,7 @@ class _PostCardListState extends State<PostCardList> {
   Widget _buildCard(BaseEntity post) {
     final profile = _profileCache[post.userId];
     return PostCard(
+      key: ValueKey<String>(post.id),
       post: post,
       authorName: _authorName(post),
       authorAvatar: profile?['avatar_url'] as String?,

@@ -483,6 +483,7 @@ class PostsListWidgetState extends State<PostsListWidget>
           );
         }
         return PostCard(
+          key: ValueKey<String>(_posts[postIndex].id),
           post: _posts[postIndex],
           authorName: (() {
             final nickname =

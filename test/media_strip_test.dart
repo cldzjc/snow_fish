@@ -12,11 +12,10 @@ MediaModel _video({Map<String, dynamic>? metadata}) => MediaModel(
   metadata: metadata,
 );
 
-Widget _wrap(Widget child, {Size surface = const Size(400, 800)}) =>
-    MaterialApp(
-      theme: AppTheme.light,
-      home: Scaffold(body: Center(child: child)),
-    );
+Widget _wrap(Widget child) => MaterialApp(
+  theme: AppTheme.light,
+  home: Scaffold(body: Center(child: child)),
+);
 
 void main() {
   test('MediaModel 从 metadata 读宽高比', () {
