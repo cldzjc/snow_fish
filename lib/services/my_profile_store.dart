@@ -22,6 +22,10 @@ class MyProfileStore {
 
   static Map<String, dynamic>? get value => profile.value;
 
+  /// 管理员身份来自 user_profiles.role；只决定客户端显不显示管理入口，
+  /// 真正的权限控制在数据库的 SECURITY DEFINER 函数里。
+  static bool get isAdmin => (profile.value?['role'] as String?) == 'admin';
+
   /// 登录态兜底：先给出昵称/头像，避免界面空一屏。
   static void seedFromAuth() {
     final user = Supabase.instance.client.auth.currentUser;

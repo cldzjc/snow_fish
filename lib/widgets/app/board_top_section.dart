@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/board_pin_service.dart';
 import '../../theme/app_spacing.dart';
 import 'board_pin_carousel.dart';
 import 'site_banner_bar.dart';
@@ -43,12 +44,22 @@ class BoardTopSectionState extends State<BoardTopSection> {
     ]);
   }
 
+  /// 公告的板块分类：具体圈子统一算「?圈」，不按单个圈区分。
+  String get _bannerSection {
+    final section = widget.section;
+    if (section == BoardSection.sk) return 'sk';
+    if (section == BoardSection.activity) return 'activity';
+    if (BoardSection.isCircle(section)) return 'circle';
+    return section;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.showBanner) SiteBannerBar(key: _bannerKey),
+        if (widget.showBanner)
+          SiteBannerBar(key: _bannerKey, section: _bannerSection),
         BoardPinCarousel(
           key: _pinKey,
           section: widget.section,

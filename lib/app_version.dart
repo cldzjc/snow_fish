@@ -3,7 +3,7 @@
 /// 每次发布到 Cloudflare 前手动递增：
 ///   1.0.1 → 1.0.2（修 bug）→ 1.1.0（加功能）→ 2.0.0（大改）
 /// 只允许追加，不要回退已发布过的编号。
-const String appVersion = '2.10.0';
+const String appVersion = '2.11.0';
 
 /// 本次版本包含的主要变更，便于对照线上是否为预期版本。
-const String appVersionNote = '上传视频时在浏览器端压成 720p H.264 再传 OSS；浏览器不支持时静默回退上传原片';
+const String appVersionNote = '公告可选展示板块；管理员可在帖子/评论上直接删除、封禁、置顶，并可自由换圈；修复时间滚轮乱码';

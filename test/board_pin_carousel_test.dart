@@ -163,5 +163,63 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getSize(find.byType(SiteBannerBar)).height, 0);
     });
+
+    testWidgets('公告未选中当前板块时不显示', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          SiteBannerBar(
+            section: 'activity',
+            loadBanner: () async => SiteBanner(
+              id: 'banner-sk-only',
+              content: '仅 sk 社区公告',
+              startsAt: DateTime.now(),
+              sections: const ['sk'],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('仅 sk 社区公告'), findsNothing);
+      expect(tester.getSize(find.byType(SiteBannerBar)).height, 0);
+    });
+
+    testWidgets('公告选中当前板块时正常显示', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          SiteBannerBar(
+            section: 'activity',
+            loadBanner: () async => SiteBanner(
+              id: 'banner-activity',
+              content: '约约约安全提醒',
+              startsAt: DateTime.now(),
+              sections: const ['sk', 'activity'],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('约约约安全提醒'), findsOneWidget);
+    });
+
+    test('SiteBanner 解析 sections，缺省视为全部板块', () {
+      final parsed = SiteBanner.fromJson({
+        'id': 'b',
+        'content': 'c',
+        'starts_at': DateTime.now().toIso8601String(),
+        'sections': ['activity'],
+      });
+      expect(parsed.sections, ['activity']);
+      expect(parsed.covers('activity'), isTrue);
+      expect(parsed.covers('sk'), isFalse);
+
+      final legacy = SiteBanner.fromJson({
+        'id': 'b2',
+        'content': 'c2',
+        'starts_at': DateTime.now().toIso8601String(),
+      });
+      expect(legacy.covers('sk'), isTrue);
+      expect(legacy.covers('circle'), isTrue);
+      expect(legacy.covers('activity'), isTrue);
+    });
   });
 }

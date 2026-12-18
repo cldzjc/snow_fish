@@ -108,4 +108,17 @@ void main() {
       isTrue,
     );
   });
+
+  test('BaseEntity 解析 pin_section，用于管理员置顶/取消置顶菜单', () {
+    const base = {
+      'id': 'p1',
+      'user_id': 'u1',
+      'entity_type': 'post',
+      'title': 't',
+    };
+    expect(BaseEntity.fromJson(base).isPinned, isFalse);
+    final pinned = BaseEntity.fromJson({...base, 'pin_section': 'sk'});
+    expect(pinned.isPinned, isTrue);
+    expect(pinned.pinSection, 'sk');
+  });
 }

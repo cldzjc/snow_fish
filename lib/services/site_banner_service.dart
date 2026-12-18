@@ -11,14 +11,25 @@ class SiteBanner {
     required this.content,
     required this.startsAt,
     this.expiresAt,
+    this.sections = allSections,
   });
+
+  /// 三个大板块。公告发布时勾选，只会出现在选中的板块里。
+  static const List<String> allSections = <String>['sk', 'circle', 'activity'];
 
   final String id;
   final String content;
   final DateTime startsAt;
   final DateTime? expiresAt;
+  final List<String> sections;
+
+  bool covers(String section) => sections.contains(section);
 
   factory SiteBanner.fromJson(Map<String, dynamic> json) {
+    final rawSections = json['sections'];
+    final parsed = rawSections is List
+        ? rawSections.map((value) => value.toString()).toList(growable: false)
+        : const <String>[];
     return SiteBanner(
       id: json['id']?.toString() ?? '',
       content: (json['content'] as String?)?.trim() ?? '',
@@ -28,6 +39,7 @@ class SiteBanner {
       expiresAt: DateTime.tryParse(
         json['expires_at']?.toString() ?? '',
       )?.toLocal(),
+      sections: parsed.isEmpty ? allSections : parsed,
     );
   }
 }
@@ -41,11 +53,11 @@ class SiteBannerService {
   ///
   /// RLS 已经把「未生效 / 已撤回 / 已过期」的行挡住了，
   /// 这里再按时间兜一次，避免客户端时钟和服务器有偏差时显示过期内容。
-  static Future<SiteBanner?> fetchActive() async {
+  static Future<SiteBanner?> fetchActive({String? section}) async {
     try {
       final rows = await _client
           .from('site_banners')
-          .select('id, content, starts_at, expires_at')
+          .select('id, content, starts_at, expires_at, sections')
           .eq('is_active', true)
           .lte('starts_at', DateTime.now().toUtc().toIso8601String())
           .order('starts_at', ascending: false)
@@ -56,6 +68,7 @@ class SiteBannerService {
       if (banner.content.isEmpty) return null;
       final expires = banner.expiresAt;
       if (expires != null && expires.isBefore(DateTime.now())) return null;
+      if (section != null && !banner.covers(section)) return null;
       return banner;
     } catch (error) {
       debugPrint('读取公告失败: $error');
@@ -68,6 +81,7 @@ class SiteBannerService {
     required String content,
     required DateTime startsAt,
     DateTime? expiresAt,
+    List<String>? sections,
   }) async {
     await _client.rpc(
       'admin_publish_banner',
@@ -75,6 +89,7 @@ class SiteBannerService {
         'p_content': content,
         'p_starts_at': startsAt.toUtc().toIso8601String(),
         'p_expires_at': expiresAt?.toUtc().toIso8601String(),
+        'p_sections': sections ?? SiteBanner.allSections,
       },
     );
   }

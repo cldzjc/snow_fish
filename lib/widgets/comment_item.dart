@@ -3,12 +3,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/comment_model.dart';
 import '../services/comment_service.dart';
+import '../services/moderation_service.dart';
+import '../services/my_profile_store.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/time_utils.dart';
 import 'app/app_avatar.dart';
 import 'app/app_dialog.dart';
+import 'app/app_field.dart';
 import 'app/app_icons.dart';
 import 'app/app_sheet.dart';
 import '../utils/error_text.dart';
@@ -119,9 +122,101 @@ class _CommentItemState extends State<CommentItem> {
               widget.onReportPressed?.call();
             },
           ),
+          if (MyProfileStore.isAdmin && !_isOwn) ...[
+            _MenuRow(
+              label: '管理员：删除评论',
+              danger: true,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _adminDelete();
+              },
+            ),
+            _MenuRow(
+              label: '管理员：封禁作者',
+              danger: true,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _adminSuspendAuthor();
+              },
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  Future<void> _adminDelete() async {
+    final noteController = TextEditingController();
+    final confirmed = await showAppConfirm(
+      context,
+      title: '删除这条评论？',
+      message: '删除后不可恢复，回复和点赞会一并移除，并会通知作者。',
+      confirmLabel: '删除并通知',
+      destructive: true,
+      child: AppTextField(
+        controller: noteController,
+        label: '处理依据',
+        hint: '会通知作者，例如：含违规内容',
+        maxLength: 200,
+      ),
+    );
+    final note = noteController.text.trim();
+    noteController.dispose();
+    if (confirmed != true || !mounted) return;
+    try {
+      await _commentService.adminDeleteComment(
+        commentId: widget.comment.id,
+        note: note.isEmpty ? null : note,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('评论已删除并通知作者')));
+      widget.onDeleted?.call(widget.comment);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e, fallback: '删除失败'))),
+      );
+    }
+  }
+
+  Future<void> _adminSuspendAuthor() async {
+    final authorName = widget.comment.authorNickname?.trim() ?? '';
+    final name = authorName.isEmpty ? '这位雪友' : authorName;
+    final noteController = TextEditingController();
+    final confirmed = await showAppConfirm(
+      context,
+      title: '封禁 $name？',
+      message: '封禁后 TA 的全部内容和评论会立即隐藏，并会通知本人。',
+      confirmLabel: '封禁作者',
+      destructive: true,
+      child: AppTextField(
+        controller: noteController,
+        label: '处理依据',
+        hint: '会通知被处理的人',
+        maxLength: 200,
+      ),
+    );
+    final note = noteController.text.trim();
+    noteController.dispose();
+    if (confirmed != true || !mounted) return;
+    try {
+      await ModerationService().suspendUser(
+        userId: widget.comment.userId,
+        reason: note.isEmpty ? '违反社区规范' : note,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('已封禁 $name，内容已隐藏')));
+      widget.onChanged?.call();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e, fallback: '封禁失败'))),
+      );
+    }
   }
 
   Future<void> _edit() async {

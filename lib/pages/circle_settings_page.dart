@@ -70,7 +70,9 @@ class _CircleSettingsPageState extends State<CircleSettingsPage> {
       context,
       title: '${isChange ? '换到' : '加入'}${circle.label}？',
       message: isChange
-          ? '换圈后 30 天内不能再改，确定要换到${circle.label}吗？'
+          ? (MyProfileStore.isAdmin
+                ? '管理员换圈不受 30 天锁定期限制，确定要换到${circle.label}吗？'
+                : '换圈后 30 天内不能再改，确定要换到${circle.label}吗？')
           : '入圈后 30 天内不能换圈。之后可以在城市圈与雪场圈之间自由切换浏览范围。',
       cancelLabel: '再想想',
       confirmLabel: isChange ? '换圈' : '入圈',
@@ -112,9 +114,12 @@ class _CircleSettingsPageState extends State<CircleSettingsPage> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final membership = MyProfileStore.circle;
+    final admin = MyProfileStore.isAdmin;
     final now = DateTime.now();
-    final locked = membership?.isLockedAt(now) ?? false;
-    final remaining = membership?.remainingLockDaysAt(now) ?? 0;
+    // 数据库触发器对管理员本来就放行 30 天换圈限制，客户端这里同步放开，
+    // 不然管理员会被自己的界面锁住。
+    final locked = !admin && (membership?.isLockedAt(now) ?? false);
+    final remaining = admin ? 0 : (membership?.remainingLockDaysAt(now) ?? 0);
 
     return Scaffold(
       appBar: AppBar(title: const Text('圈子设置')),
@@ -149,7 +154,11 @@ class _CircleSettingsPageState extends State<CircleSettingsPage> {
             Text('换圈', style: AppText.title.copyWith(color: colors.ink)),
             const SizedBox(height: AppSpace.xs),
             Text(
-              locked ? '锁定期内不能换圈，还需要 $remaining 天。' : '已经可以换圈了，换圈后重新计算 30 天。',
+              admin
+                  ? '管理员换圈不受 30 天锁定期限制。'
+                  : locked
+                  ? '锁定期内不能换圈，还需要 $remaining 天。'
+                  : '已经可以换圈了，换圈后重新计算 30 天。',
               style: AppText.bodySmall.copyWith(color: colors.muted),
             ),
             const SizedBox(height: AppSpace.md),
@@ -221,12 +230,16 @@ class _CircleSettingsPageState extends State<CircleSettingsPage> {
           ),
           const SizedBox(height: AppSpace.sm),
           Text(
-            openedAtLabel(membership),
+            openedAtLabel(membership, showLock: !MyProfileStore.isAdmin),
             style: AppText.bodySmall.copyWith(color: colors.muted),
           ),
           const SizedBox(height: AppSpace.xs),
           Text(
-            locked ? '换圈锁定中，还需 $remaining 天' : '锁定期已结束，可以换圈',
+            MyProfileStore.isAdmin
+                ? '管理员：可随时换圈'
+                : locked
+                ? '换圈锁定中，还需 $remaining 天'
+                : '锁定期已结束，可以换圈',
             style: AppText.bodySmall.copyWith(
               color: locked ? colors.danger : colors.muted,
             ),
@@ -274,12 +287,12 @@ class _CircleSettingsPageState extends State<CircleSettingsPage> {
 }
 
 /// 入圈时间文案。
-String openedAtLabel(CircleMembership membership) {
+String openedAtLabel(CircleMembership membership, {bool showLock = true}) {
   final joined = membership.joinedAt;
   if (joined == null) return '入圈时间未知';
   final until = membership.lockedUntil;
   final head = '入圈于 ${joined.year}-${_two(joined.month)}-${_two(joined.day)}';
-  if (until == null) return head;
+  if (until == null || !showLock) return head;
   final tail = '${until.year}-${_two(until.month)}-${_two(until.day)}';
   return '$head · 锁定至 $tail';
 }

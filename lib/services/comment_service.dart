@@ -262,6 +262,17 @@ class CommentService {
     }
   }
 
+  /// 管理员删除评论：连带回复与评论点赞，记处置记录并通知作者。
+  Future<void> adminDeleteComment({
+    required String commentId,
+    String? note,
+  }) async {
+    await _client.rpc(
+      'admin_delete_comment',
+      params: {'p_comment_id': commentId, 'p_note': note},
+    );
+  }
+
   /// 点赞评论
   Future<bool> toggleCommentLike({required String commentId}) async {
     try {

@@ -7,6 +7,12 @@ import 'package:flutter/material.dart';
 class AppText {
   const AppText._();
 
+  /// 全局字体家族名（和 pubspec.yaml 注册的一致）。
+  ///
+  /// 需要显式指定字体的地方（例如 CupertinoPicker 会把默认字体换成
+  /// CupertinoSystemDisplay，在 Web 上中文会变成方块）用它兜底。
+  static const String fontFamily = 'NotoSansSC';
+
   /// 顶部字标 skneo.
   static const TextStyle brand = TextStyle(
     fontSize: 26,

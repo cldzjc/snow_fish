@@ -21,6 +21,9 @@ class BaseEntity extends Equatable {
   /// 审核状态：visible / pending（人工审核中）/ hidden / removed。
   final String moderationStatus;
 
+  /// 板块置顶所在板块（sk / activity / circle:<id>）；为 null 表示未置顶。
+  final String? pinSection;
+
   const BaseEntity({
     required this.id,
     required this.userId,
@@ -34,10 +37,13 @@ class BaseEntity extends Equatable {
     this.commentCount = 0,
     this.circleId,
     this.moderationStatus = 'visible',
+    this.pinSection,
   });
 
   /// 审核中：只有作者自己能看到，不能当成已经发布。
   bool get isPendingReview => moderationStatus == 'pending';
+
+  bool get isPinned => (pinSection ?? '').isNotEmpty;
 
   /// 从数据库行创建 BaseEntity
   factory BaseEntity.fromJson(Map<String, dynamic> json) {
@@ -79,6 +85,9 @@ class BaseEntity extends Equatable {
           : 'visible',
       circleId: (json['circle_id'] as String?)?.trim().isNotEmpty == true
           ? (json['circle_id'] as String).trim()
+          : null,
+      pinSection: (json['pin_section'] as String?)?.trim().isNotEmpty == true
+          ? (json['pin_section'] as String).trim()
           : null,
       media:
           (json['media'] as List?)?.map((m) {
@@ -187,6 +196,7 @@ class BaseEntity extends Equatable {
     int? commentCount,
     String? circleId,
     String? moderationStatus,
+    String? pinSection,
   }) {
     return BaseEntity(
       id: id ?? this.id,
@@ -201,6 +211,7 @@ class BaseEntity extends Equatable {
       commentCount: commentCount ?? this.commentCount,
       circleId: circleId ?? this.circleId,
       moderationStatus: moderationStatus ?? this.moderationStatus,
+      pinSection: pinSection ?? this.pinSection,
     );
   }
 
@@ -214,6 +225,7 @@ class BaseEntity extends Equatable {
     createdAt,
     updatedAt,
     extraData,
+    pinSection,
     media,
     commentCount,
     circleId,

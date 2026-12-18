@@ -519,6 +519,13 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    // CupertinoPicker 内部会把 DefaultTextStyle 换成 CupertinoSystemDisplay，
+    // 这个字体在 Web 上拿不到中文和数字字形，滚轮会显示成方块/乱码。
+    // 显式指定全局字体家族，把默认字体盖掉。
+    final pickerStyle = AppText.title.copyWith(
+      color: colors.ink,
+      fontFamily: AppText.fontFamily,
+    );
     final hours = _hours;
     if (!hours.contains(_hour)) _hour = hours.first;
     return SheetShell(
@@ -536,7 +543,7 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
                   child: Center(
                     child: Text(
                       '${_days[_dayIndex].year}',
-                      style: AppText.title.copyWith(color: colors.ink),
+                      style: pickerStyle,
                     ),
                   ),
                 ),
@@ -553,7 +560,7 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
                         Center(
                           child: Text(
                             '${day.month}月${day.day}日',
-                            style: AppText.title.copyWith(color: colors.ink),
+                            style: pickerStyle,
                           ),
                         ),
                     ],
@@ -575,7 +582,7 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
                         Center(
                           child: Text(
                             hour.toString().padLeft(2, '0'),
-                            style: AppText.title.copyWith(color: colors.ink),
+                            style: pickerStyle,
                           ),
                         ),
                     ],
@@ -595,7 +602,7 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
                         Center(
                           child: Text(
                             minute.toString().padLeft(2, '0'),
-                            style: AppText.title.copyWith(color: colors.ink),
+                            style: pickerStyle,
                           ),
                         ),
                     ],

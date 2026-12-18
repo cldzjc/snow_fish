@@ -17,10 +17,14 @@ import 'app_icons.dart';
 /// 刷新时机：首次挂载 + 每次 [refresh] 被调用（首页下拉刷新）。
 /// 不做轮询：公告是低频运营动作，没必要为了它每隔几秒打一次请求。
 class SiteBannerBar extends StatefulWidget {
-  const SiteBannerBar({super.key, this.loadBanner});
+  const SiteBannerBar({super.key, this.loadBanner, this.section});
 
   /// 取数入口，默认走 [SiteBannerService]；测试时注入假数据。
   final Future<SiteBanner?> Function()? loadBanner;
+
+  /// 当前所在板块（sk / circle / activity）。
+  /// 公告只会展示在管理员勾选过的板块里。
+  final String? section;
 
   @override
   State<SiteBannerBar> createState() => SiteBannerBarState();
@@ -53,10 +57,13 @@ class SiteBannerBarState extends State<SiteBannerBar> {
 
   /// 重新读一次公告（首页下拉刷新时会调用）。
   Future<void> refresh() async {
-    final loader = widget.loadBanner ?? SiteBannerService.fetchActive;
+    final loader =
+        widget.loadBanner ??
+        () => SiteBannerService.fetchActive(section: widget.section);
     final banner = await loader();
     if (!mounted) return;
-    if (banner == null) {
+    final section = widget.section;
+    if (banner == null || (section != null && !banner.covers(section))) {
       setState(() => _banner = null);
       return;
     }

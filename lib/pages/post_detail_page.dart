@@ -7,6 +7,8 @@ import '../services/contact_service.dart';
 import '../services/entity_service.dart';
 import '../services/comment_service.dart';
 import '../services/moderation_service.dart';
+import '../services/board_pin_service.dart';
+import '../services/my_profile_store.dart';
 import '../services/post_cache.dart';
 import '../services/profile_cache.dart';
 import '../services/share_service.dart';
@@ -267,9 +269,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   /// 右上角「更多」：分享 / 举报 / 编辑 / 删除都收在这里，避免一排图标误触。
+  ///
+  /// 管理员（角色 admin）额外多一组就地处置：删除并通知作者 / 封禁作者 / 置顶，
+  /// 不用再回治理中心翻。入口只对管理员显示，权限仍由数据库 RPC 校验。
   Future<void> _openActions() async {
     final post = _post;
     if (post == null) return;
+    final isAdmin = MyProfileStore.isAdmin;
     await showAppSheet<void>(
       context,
       title: '帖子操作',
@@ -302,9 +308,156 @@ class _PostDetailPageState extends State<PostDetailPage> {
               },
             ),
           ],
+          if (isAdmin && !_isOwn) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.sm),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '管理员操作',
+                  style: AppText.caption.copyWith(color: context.colors.muted),
+                ),
+              ),
+            ),
+            _DetailAction(
+              icon: AppIcons.trash,
+              label: '删除并通知作者',
+              danger: true,
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _adminDeletePost();
+              },
+            ),
+            _DetailAction(
+              icon: AppIcons.block,
+              label: '封禁作者',
+              danger: true,
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _adminSuspendAuthor();
+              },
+            ),
+            _DetailAction(
+              icon: post.isPinned
+                  ? AppIcons.bookmarkFilled
+                  : AppIcons.bookmark,
+              label: post.isPinned ? '取消置顶' : '置顶到本板块',
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                _adminTogglePin();
+              },
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  Future<void> _adminDeletePost() async {
+    final post = _post;
+    if (post == null) return;
+    final noteController = TextEditingController();
+    final confirmed = await showAppConfirm(
+      context,
+      title: '删除这条帖子？',
+      message: '删除后不可恢复，评论与媒体会一并移除，并会通知作者。',
+      confirmLabel: '删除并通知',
+      destructive: true,
+      child: AppTextField(
+        controller: noteController,
+        label: '处理依据',
+        hint: '会通知作者，例如：含违规内容',
+        maxLength: 200,
+      ),
+    );
+    final note = noteController.text.trim();
+    noteController.dispose();
+    if (confirmed != true || !mounted) return;
+    try {
+      await _moderationService.rejectEntity(
+        entityId: post.id,
+        note: note.isEmpty ? null : note,
+      );
+      PostCache.invalidate(post.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('已删除并通知作者')));
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e, fallback: '删除失败'))),
+      );
+    }
+  }
+
+  Future<void> _adminSuspendAuthor() async {
+    final post = _post;
+    if (post == null) return;
+    final authorName = (_authorProfile?['nickname'] as String?)?.trim() ?? '';
+    final name = authorName.isEmpty ? '这位雪友' : authorName;
+    final noteController = TextEditingController();
+    final confirmed = await showAppConfirm(
+      context,
+      title: '封禁 $name？',
+      message: '封禁后 TA 的全部内容和评论会立即隐藏，并会通知本人。',
+      confirmLabel: '封禁作者',
+      destructive: true,
+      child: AppTextField(
+        controller: noteController,
+        label: '处理依据',
+        hint: '会通知被处理的人',
+        maxLength: 200,
+      ),
+    );
+    final note = noteController.text.trim();
+    noteController.dispose();
+    if (confirmed != true || !mounted) return;
+    try {
+      await _moderationService.suspendUser(
+        userId: post.userId,
+        reason: note.isEmpty ? '违反社区规范' : note,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('已封禁 $name，内容已隐藏')));
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e, fallback: '封禁失败'))),
+      );
+    }
+  }
+
+  Future<void> _adminTogglePin() async {
+    final post = _post;
+    if (post == null) return;
+    final pinned = post.isPinned;
+    final confirmed = await showAppConfirm(
+      context,
+      title: pinned ? '取消置顶？' : '置顶这条帖子？',
+      message: pinned
+          ? '取消后帖子会回到信息流，不会被删除。'
+          : '置顶后会出现在所属板块顶部的大图区。',
+      confirmLabel: pinned ? '取消置顶' : '置顶',
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await BoardPinService.setPinned(entityId: post.id, pinned: !pinned);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(pinned ? '已取消置顶' : '已置顶到本板块')),
+      );
+      await _loadPost();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e, fallback: '置顶失败'))),
+      );
+    }
   }
 
   Future<void> _editPost() async {

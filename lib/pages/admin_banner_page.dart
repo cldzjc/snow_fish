@@ -25,6 +25,7 @@ class AdminBannerPage extends StatefulWidget {
 
 class _AdminBannerPageState extends State<AdminBannerPage> {
   final TextEditingController _content = TextEditingController();
+  final Set<String> _sections = <String>{'sk', 'circle', 'activity'};
   DateTime? _startsAt;
   DateTime? _expiresAt;
   List<Map<String, dynamic>> _items = <Map<String, dynamic>>[];
@@ -74,12 +75,20 @@ class _AdminBannerPageState extends State<AdminBannerPage> {
       _toast('先写点公告内容');
       return;
     }
+    final sections = SiteBanner.allSections
+        .where(_sections.contains)
+        .toList(growable: false);
+    if (sections.isEmpty) {
+      _toast('至少选一个展示板块');
+      return;
+    }
     setState(() => _saving = true);
     try {
       await SiteBannerService.publish(
         content: content,
         startsAt: _startsAt ?? DateTime.now(),
         expiresAt: _expiresAt,
+        sections: sections,
       );
       if (!mounted) return;
       _content.clear();
@@ -177,6 +186,30 @@ class _AdminBannerPageState extends State<AdminBannerPage> {
                         minLines: 2,
                         maxLines: 4,
                         maxLength: 200,
+                      ),
+                      const SizedBox(height: AppSpace.md),
+                      Text(
+                        '展示板块',
+                        style: AppText.caption.copyWith(color: colors.muted),
+                      ),
+                      const SizedBox(height: AppSpace.sm),
+                      Wrap(
+                        spacing: AppSpace.sm,
+                        runSpacing: AppSpace.sm,
+                        children: [
+                          for (final entry in _sectionLabels.entries)
+                            _SectionToggle(
+                              label: entry.value,
+                              selected: _sections.contains(entry.key),
+                              onTap: () => setState(() {
+                                if (_sections.contains(entry.key)) {
+                                  _sections.remove(entry.key);
+                                } else {
+                                  _sections.add(entry.key);
+                                }
+                              }),
+                            ),
+                        ],
                       ),
                       const SizedBox(height: AppSpace.md),
                       AppPickerField(
@@ -303,12 +336,28 @@ class _AdminBannerPageState extends State<AdminBannerPage> {
     if (start != null) window.write('${_pretty(start)} 起');
     if (end != null) window.write('，${_pretty(end)} 止');
     final windowText = window.isEmpty ? '未设时间' : window.toString();
-    return switch (status) {
-      'live' => '正在展示 · $windowText',
-      'scheduled' => '等待开始 · $windowText',
-      'expired' => '已过期 · $windowText',
-      _ => '已撤回 · $windowText',
+    final sections = _sectionsText(item['sections']);
+    final stateText = switch (status) {
+      'live' => '正在展示',
+      'scheduled' => '等待开始',
+      'expired' => '已过期',
+      _ => '已撤回',
     };
+    return '$stateText · $sections · $windowText';
+  }
+
+  static const Map<String, String> _sectionLabels = <String, String>{
+    'sk': 'sk社区',
+    'circle': '?圈',
+    'activity': '约约约',
+  };
+
+  String _sectionsText(Object? raw) {
+    if (raw is! List) return '全部板块';
+    final labels = raw
+        .map((value) => _sectionLabels[value.toString()] ?? value.toString())
+        .toList(growable: false);
+    return labels.isEmpty ? '全部板块' : labels.join('、');
   }
 
   DateTime? _parse(Object? raw) =>
@@ -318,5 +367,51 @@ class _AdminBannerPageState extends State<AdminBannerPage> {
     String two(int v) => v.toString().padLeft(2, '0');
     return '${value.year}-${two(value.month)}-${two(value.day)} '
         '${two(value.hour)}:${two(value.minute)}';
+  }
+}
+
+/// 公告展示板块的选中按钮（可多选，样式和 AppSegmented 的单选胶囊一致）。
+class _SectionToggle extends StatelessWidget {
+  const _SectionToggle({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? colors.ink : Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: selected ? colors.ink : colors.line),
+            ),
+            child: Text(
+              label,
+              style: AppText.bodySmall.copyWith(
+                color: selected ? colors.paper : colors.muted,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
