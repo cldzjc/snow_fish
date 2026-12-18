@@ -3,7 +3,7 @@
 /// 每次发布到 Cloudflare 前手动递增：
 ///   1.0.1 → 1.0.2（修 bug）→ 1.1.0（加功能）→ 2.0.0（大改）
 /// 只允许追加，不要回退已发布过的编号。
-const String appVersion = '2.14.5';
+const String appVersion = '2.14.6';
 
 /// 本次版本包含的主要变更，便于对照线上是否为预期版本。
-const String appVersionNote = '视频上方加透明点击遮罩，手机点视频本体任意位置即可进全屏播放；全屏页点画面可暂停/继续';
+const String appVersionNote = '回退导致视频区域无法点击的透明遮罩；恢复静音自动播 + 点角标/播放图标进全屏';
