@@ -41,7 +41,13 @@ void main() {
     await tester.tap(find.text('打开'));
     await tester.pumpAndSettle();
 
-    // 选一个区县，再选下面的一家雪场。
+    // 区县列表很长，先滚到崇礼再点。
+    await tester.dragUntilVisible(
+      find.text('崇礼'),
+      find.byType(ListView).first,
+      const Offset(0, -160),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('崇礼').first);
     await tester.pumpAndSettle();
     expect(find.text('全部雪场'), findsOneWidget);

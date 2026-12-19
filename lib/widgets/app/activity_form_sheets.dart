@@ -696,6 +696,39 @@ class _PlaceFilterSheetState extends State<_PlaceFilterSheet> {
     return const <String>[];
   }
 
+  /// 区县按省份分组展示：全国 200 多个区县，不分组根本不知道滑到哪了。
+  List<Widget> _districtTiles() {
+    final tiles = <Widget>[
+      _PlaceTile(
+        label: '全部区县',
+        active: _region.isEmpty,
+        onTap: () => setState(() {
+          _region = '';
+          _resort = '';
+        }),
+      ),
+    ];
+    var lastProvince = '';
+    for (final item in _districts) {
+      final province = item.path.split('·').first;
+      if (province != lastProvince) {
+        lastProvince = province;
+        tiles.add(_PlaceGroupHeader(label: province));
+      }
+      tiles.add(
+        _PlaceTile(
+          label: item.district,
+          active: item.path == _region,
+          onTap: () => setState(() {
+            _region = item.path;
+            _resort = '';
+          }),
+        ),
+      );
+    }
+    return tiles;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -712,27 +745,7 @@ class _PlaceFilterSheetState extends State<_PlaceFilterSheet> {
                 children: [
                   SizedBox(
                     width: 132,
-                    child: ListView(
-                      children: [
-                        _PlaceTile(
-                          label: '全部区县',
-                          active: _region.isEmpty,
-                          onTap: () => setState(() {
-                            _region = '';
-                            _resort = '';
-                          }),
-                        ),
-                        for (final item in _districts)
-                          _PlaceTile(
-                            label: item.district,
-                            active: item.path == _region,
-                            onTap: () => setState(() {
-                              _region = item.path;
-                              _resort = '';
-                            }),
-                          ),
-                      ],
-                    ),
+                    child: ListView(children: _districtTiles()),
                   ),
                   VerticalDivider(color: colors.line, width: 1),
                   Expanded(
@@ -818,6 +831,32 @@ class _PlaceFilterSheetState extends State<_PlaceFilterSheet> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PlaceGroupHeader extends StatelessWidget {
+  const _PlaceGroupHeader({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.md,
+        AppSpace.lg,
+        AppSpace.xs,
+      ),
+      child: Text(
+        label,
+        style: AppText.caption.copyWith(
+          color: colors.muted,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );

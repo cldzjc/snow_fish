@@ -1,5 +1,5 @@
 {
-  "version": "20261125.1",
+  "version": "20261219.2",
   "noFixedResort": "暂无固定雪场",
   "regions": [
     {
@@ -9,13 +9,6 @@
           "name": "北京",
           "districts": [
             {
-              "name": "延庆",
-              "resorts": [
-                "海坨",
-                "石京龙"
-              ]
-            },
-            {
               "name": "密云",
               "resorts": [
                 "南山",
@@ -23,9 +16,56 @@
               ]
             },
             {
+              "name": "延庆",
+              "resorts": [
+                "石京龙",
+                "海坨",
+                "八达岭"
+              ]
+            },
+            {
               "name": "怀柔",
               "resorts": [
                 "怀北"
+              ]
+            },
+            {
+              "name": "昌平",
+              "resorts": [
+                "军都山",
+                "静之湖",
+                "华彬猛犸"
+              ]
+            },
+            {
+              "name": "平谷",
+              "resorts": [
+                "渔阳"
+              ]
+            },
+            {
+              "name": "顺义",
+              "resorts": [
+                "莲花山",
+                "乔波（室内）"
+              ]
+            },
+            {
+              "name": "房山",
+              "resorts": [
+                "云居"
+              ]
+            },
+            {
+              "name": "海淀",
+              "resorts": [
+                "西山"
+              ]
+            },
+            {
+              "name": "大兴",
+              "resorts": [
+                "雪都"
               ]
             }
           ]
@@ -41,7 +81,16 @@
             {
               "name": "蓟州",
               "resorts": [
-                "盘山"
+                "蓟洲国际",
+                "盘山",
+                "玉龙",
+                "溶洞"
+              ]
+            },
+            {
+              "name": "北辰",
+              "resorts": [
+                "津辰"
               ]
             }
           ]
@@ -58,11 +107,13 @@
               "name": "崇礼",
               "resorts": [
                 "万龙",
-                "富龙",
                 "云顶",
                 "太舞",
+                "富龙",
                 "翠云山",
                 "多乐美地",
+                "雪如意",
+                "拾雪川",
                 "长城岭"
               ]
             },
@@ -75,18 +126,136 @@
             {
               "name": "赤城",
               "resorts": [
-                "赤城滑雪场"
+                "新雪国"
+              ]
+            },
+            {
+              "name": "万全",
+              "resorts": [
+                "林语山谷"
+              ]
+            },
+            {
+              "name": "下花园",
+              "resorts": [
+                "蝶恋花"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "保定",
+          "districts": [
+            {
+              "name": "涞源",
+              "resorts": [
+                "七山"
+              ]
+            },
+            {
+              "name": "满城",
+              "resorts": [
+                "神湖四季"
               ]
             }
           ]
         },
         {
           "name": "石家庄",
-          "districts": []
+          "districts": [
+            {
+              "name": "鹿泉",
+              "resorts": [
+                "西部长青"
+              ]
+            },
+            {
+              "name": "正定",
+              "resorts": [
+                "热雪奇迹（室内）"
+              ]
+            }
+          ]
         },
         {
-          "name": "保定",
-          "districts": []
+          "name": "承德",
+          "districts": [
+            {
+              "name": "滦平",
+              "resorts": [
+                "金山岭银河"
+              ]
+            },
+            {
+              "name": "双滦",
+              "resorts": [
+                "元宝山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "唐山",
+          "districts": [
+            {
+              "name": "玉田",
+              "resorts": [
+                "玉龙湾"
+              ]
+            },
+            {
+              "name": "路北",
+              "resorts": [
+                "弯道山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "秦皇岛",
+          "districts": [
+            {
+              "name": "海港",
+              "resorts": [
+                "紫云山",
+                "天女小镇"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "邯郸",
+          "districts": [
+            {
+              "name": "武安",
+              "resorts": [
+                "七步沟"
+              ]
+            },
+            {
+              "name": "涉县",
+              "resorts": [
+                "太行五指山"
+              ]
+            },
+            {
+              "name": "永年",
+              "resorts": [
+                "佛山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "邢台",
+          "districts": [
+            {
+              "name": "信都",
+              "resorts": [
+                "九龙山"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -97,20 +266,81 @@
           "name": "太原",
           "districts": [
             {
-              "name": "阳曲",
+              "name": "杏花岭",
               "resorts": [
-                "采薇庄园"
+                "采薇庄园",
+                "曦岭"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "晋中",
+          "districts": [
+            {
+              "name": "榆次",
+              "resorts": [
+                "乌金山",
+                "九龙",
+                "五龙"
               ]
             }
           ]
         },
         {
           "name": "大同",
-          "districts": []
+          "districts": [
+            {
+              "name": "云州",
+              "resorts": [
+                "大同万龙"
+              ]
+            }
+          ]
         },
         {
-          "name": "晋中",
-          "districts": []
+          "name": "朔州",
+          "districts": [
+            {
+              "name": "山阴",
+              "resorts": [
+                "广武"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "临汾",
+          "districts": [
+            {
+              "name": "乡宁",
+              "resorts": [
+                "云丘山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "晋城",
+          "districts": [
+            {
+              "name": "陵川",
+              "resorts": [
+                "七彩太行"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "运城",
+          "districts": [
+            {
+              "name": "永济",
+              "resorts": [
+                "五老峰"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -119,26 +349,110 @@
       "cities": [
         {
           "name": "呼和浩特",
-          "districts": []
+          "districts": [
+            {
+              "name": "赛罕",
+              "resorts": [
+                "马鬃山"
+              ]
+            },
+            {
+              "name": "新城",
+              "resorts": [
+                "太伟"
+              ]
+            }
+          ]
         },
         {
           "name": "呼伦贝尔",
           "districts": [
             {
+              "name": "扎兰屯",
+              "resorts": [
+                "金龙山"
+              ]
+            },
+            {
               "name": "牙克石",
               "resorts": [
                 "凤凰山"
+              ]
+            },
+            {
+              "name": "海拉尔",
+              "resorts": [
+                "东山"
               ]
             }
           ]
         },
         {
           "name": "赤峰",
-          "districts": []
+          "districts": [
+            {
+              "name": "喀喇沁",
+              "resorts": [
+                "美林谷"
+              ]
+            },
+            {
+              "name": "红山",
+              "resorts": [
+                "道谷南山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "乌兰察布",
+          "districts": [
+            {
+              "name": "凉城",
+              "resorts": [
+                "岱海国际"
+              ]
+            },
+            {
+              "name": "集宁",
+              "resorts": [
+                "大河湾"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "兴安",
+          "districts": [
+            {
+              "name": "阿尔山",
+              "resorts": [
+                "哈伦阿尔山"
+              ]
+            }
+          ]
         },
         {
           "name": "包头",
-          "districts": []
+          "districts": [
+            {
+              "name": "石拐",
+              "resorts": [
+                "喜桂图"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "鄂尔多斯",
+          "districts": [
+            {
+              "name": "东胜",
+              "resorts": [
+                "九城宫"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -149,9 +463,22 @@
           "name": "沈阳",
           "districts": [
             {
+              "name": "沈北",
+              "resorts": [
+                "东北亚",
+                "怪坡"
+              ]
+            },
+            {
+              "name": "苏家屯",
+              "resorts": [
+                "白清寨"
+              ]
+            },
+            {
               "name": "浑南",
               "resorts": [
-                "怪坡"
+                "棋盘山"
               ]
             }
           ]
@@ -164,16 +491,81 @@
               "resorts": [
                 "林海"
               ]
+            },
+            {
+              "name": "金州",
+              "resorts": [
+                "铭湖"
+              ]
+            },
+            {
+              "name": "普兰店",
+              "resorts": [
+                "安波"
+              ]
             }
           ]
         },
         {
           "name": "本溪",
-          "districts": []
+          "districts": [
+            {
+              "name": "本溪县",
+              "resorts": [
+                "云山"
+              ]
+            }
+          ]
         },
         {
-          "name": "抚顺",
-          "districts": []
+          "name": "辽阳",
+          "districts": [
+            {
+              "name": "弓长岭",
+              "resorts": [
+                "弓长岭"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "丹东",
+          "districts": [
+            {
+              "name": "宽甸",
+              "resorts": [
+                "天桥沟"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "营口",
+          "districts": [
+            {
+              "name": "鲅鱼圈",
+              "resorts": [
+                "何家沟"
+              ]
+            },
+            {
+              "name": "盖州",
+              "resorts": [
+                "思拉堡"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "阜新",
+          "districts": [
+            {
+              "name": "细河",
+              "resorts": [
+                "黄家沟"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -181,23 +573,38 @@
       "name": "吉林",
       "cities": [
         {
-          "name": "长春",
-          "districts": [
-            {
-              "name": "双阳",
-              "resorts": [
-                "莲花山"
-              ]
-            }
-          ]
-        },
-        {
           "name": "吉林",
           "districts": [
             {
-              "name": "丰满",
+              "name": "永吉",
               "resorts": [
                 "北大湖"
+              ]
+            },
+            {
+              "name": "丰满",
+              "resorts": [
+                "松花湖",
+                "五家山"
+              ]
+            },
+            {
+              "name": "船营",
+              "resorts": [
+                "吉雪",
+                "北山四季越野"
+              ]
+            },
+            {
+              "name": "龙潭",
+              "resorts": [
+                "鸣山绿洲"
+              ]
+            },
+            {
+              "name": "磐石",
+              "resorts": [
+                "莲花山"
               ]
             }
           ]
@@ -208,18 +615,87 @@
             {
               "name": "抚松",
               "resorts": [
-                "万达长白山"
+                "万达长白山",
+                "华美胜地"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "长春",
+          "districts": [
+            {
+              "name": "二道",
+              "resorts": [
+                "天定山",
+                "莲花山"
+              ]
+            },
+            {
+              "name": "九台",
+              "resorts": [
+                "庙香山"
+              ]
+            },
+            {
+              "name": "南关",
+              "resorts": [
+                "净月潭"
+              ]
+            },
+            {
+              "name": "净月",
+              "resorts": [
+                "长春万达（室内）"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "延边",
+          "districts": [
+            {
+              "name": "安图",
+              "resorts": [
+                "长白山和平",
+                "红松王"
+              ]
+            },
+            {
+              "name": "延吉",
+              "resorts": [
+                "梦都美"
+              ]
+            },
+            {
+              "name": "龙井",
+              "resorts": [
+                "海兰江"
               ]
             }
           ]
         },
         {
           "name": "通化",
-          "districts": []
+          "districts": [
+            {
+              "name": "东昌",
+              "resorts": [
+                "万峰"
+              ]
+            }
+          ]
         },
         {
-          "name": "延边",
-          "districts": []
+          "name": "辽源",
+          "districts": [
+            {
+              "name": "西安",
+              "resorts": [
+                "天陆山"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -232,7 +708,39 @@
             {
               "name": "尚志",
               "resorts": [
-                "亚布力"
+                "亚布力",
+                "阳光度假村",
+                "新体委",
+                "新亚布力",
+                "雅旺斯",
+                "帽儿山"
+              ]
+            },
+            {
+              "name": "阿城",
+              "resorts": [
+                "平山神鹿",
+                "玉泉",
+                "霜雪",
+                "玉泉玉峰"
+              ]
+            },
+            {
+              "name": "松北",
+              "resorts": [
+                "热雪奇迹（室内）"
+              ]
+            },
+            {
+              "name": "香坊",
+              "resorts": [
+                "名都"
+              ]
+            },
+            {
+              "name": "道外",
+              "resorts": [
+                "天恒山"
               ]
             }
           ]
@@ -243,18 +751,89 @@
             {
               "name": "海林",
               "resorts": [
-                "雪乡"
+                "雪乡",
+                "威虎山横道"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "伊春",
+          "districts": [
+            {
+              "name": "铁力",
+              "resorts": [
+                "日月峡"
+              ]
+            },
+            {
+              "name": "金林",
+              "resorts": [
+                "九峰山"
               ]
             }
           ]
         },
         {
           "name": "齐齐哈尔",
-          "districts": []
+          "districts": [
+            {
+              "name": "碾子山",
+              "resorts": [
+                "奥悦碾子山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "大兴安岭",
+          "districts": [
+            {
+              "name": "加格达奇",
+              "resorts": [
+                "映山红"
+              ]
+            },
+            {
+              "name": "漠河",
+              "resorts": [
+                "北极"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "黑河",
+          "districts": [
+            {
+              "name": "爱辉",
+              "resorts": [
+                "红河谷"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "双鸭山",
+          "districts": [
+            {
+              "name": "宝清",
+              "resorts": [
+                "圣洁摇篮山"
+              ]
+            }
+          ]
         },
         {
           "name": "佳木斯",
-          "districts": []
+          "districts": [
+            {
+              "name": "郊区",
+              "resorts": [
+                "敖其湾"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -262,40 +841,160 @@
       "name": "山东",
       "cities": [
         {
-          "name": "青岛",
-          "districts": [
-            {
-              "name": "崂山",
-              "resorts": [
-                "崂山"
-              ]
-            },
-            {
-              "name": "即墨",
-              "resorts": [
-                "天泰"
-              ]
-            }
-          ]
-        },
-        {
           "name": "济南",
           "districts": [
             {
               "name": "历城",
               "resorts": [
-                "九如山"
+                "金象山",
+                "卧虎山",
+                "蟠龙山",
+                "九顶塔"
+              ]
+            },
+            {
+              "name": "莱芜",
+              "resorts": [
+                "雪野"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "青岛",
+          "districts": [
+            {
+              "name": "黄岛",
+              "resorts": [
+                "藏马山",
+                "月季山"
+              ]
+            },
+            {
+              "name": "即墨",
+              "resorts": [
+                "金山",
+                "天泰"
+              ]
+            },
+            {
+              "name": "崂山",
+              "resorts": [
+                "北宅"
               ]
             }
           ]
         },
         {
           "name": "烟台",
-          "districts": []
+          "districts": [
+            {
+              "name": "海阳",
+              "resorts": [
+                "林山"
+              ]
+            },
+            {
+              "name": "龙口",
+              "resorts": [
+                "南山"
+              ]
+            },
+            {
+              "name": "招远",
+              "resorts": [
+                "罗山"
+              ]
+            }
+          ]
         },
         {
-          "name": "威海",
-          "districts": []
+          "name": "潍坊",
+          "districts": [
+            {
+              "name": "青州",
+              "resorts": [
+                "驼山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "泰安",
+          "districts": [
+            {
+              "name": "岱岳",
+              "resorts": [
+                "徂徕山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "临沂",
+          "districts": [
+            {
+              "name": "兰山",
+              "resorts": [
+                "茶山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "枣庄",
+          "districts": [
+            {
+              "name": "滕州",
+              "resorts": [
+                "莲青山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "济宁",
+          "districts": [
+            {
+              "name": "邹城",
+              "resorts": [
+                "绿鑫春"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "日照",
+          "districts": [
+            {
+              "name": "五莲",
+              "resorts": [
+                "五莲山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "淄博",
+          "districts": [
+            {
+              "name": "淄川",
+              "resorts": [
+                "梓童山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "滨州",
+          "districts": [
+            {
+              "name": "沾化",
+              "resorts": [
+                "西苑七星雪"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -306,6 +1005,13 @@
           "name": "西安",
           "districts": [
             {
+              "name": "灞桥",
+              "resorts": [
+                "热雪奇迹（室内）",
+                "白鹿原"
+              ]
+            },
+            {
               "name": "长安",
               "resorts": [
                 "翠华山"
@@ -315,11 +1021,75 @@
         },
         {
           "name": "宝鸡",
-          "districts": []
+          "districts": [
+            {
+              "name": "太白",
+              "resorts": [
+                "鳌山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "铜川",
+          "districts": [
+            {
+              "name": "耀州",
+              "resorts": [
+                "照金"
+              ]
+            },
+            {
+              "name": "印台",
+              "resorts": [
+                "玉华宫松林"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "渭南",
+          "districts": [
+            {
+              "name": "华阴",
+              "resorts": [
+                "华山冰雪世界（室内）"
+              ]
+            }
+          ]
         },
         {
           "name": "咸阳",
-          "districts": []
+          "districts": [
+            {
+              "name": "礼泉",
+              "resorts": [
+                "袁家村必捷"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "汉中",
+          "districts": [
+            {
+              "name": "南郑",
+              "resorts": [
+                "龙头山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "榆林",
+          "districts": [
+            {
+              "name": "神木",
+              "resorts": [
+                "碧麟湾"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -330,6 +1100,13 @@
           "name": "兰州",
           "districts": [
             {
+              "name": "皋兰",
+              "resorts": [
+                "龙山",
+                "新天地"
+              ]
+            },
+            {
               "name": "榆中",
               "resorts": [
                 "兴隆山"
@@ -338,30 +1115,93 @@
           ]
         },
         {
-          "name": "张掖",
-          "districts": []
+          "name": "临夏",
+          "districts": [
+            {
+              "name": "和政",
+              "resorts": [
+                "松鸣岩"
+              ]
+            },
+            {
+              "name": "永靖",
+              "resorts": [
+                "凤凰岭"
+              ]
+            }
+          ]
         },
         {
-          "name": "酒泉",
-          "districts": []
+          "name": "张掖",
+          "districts": [
+            {
+              "name": "肃南",
+              "resorts": [
+                "祁连山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "武威",
+          "districts": [
+            {
+              "name": "天祝",
+              "resorts": [
+                "乌鞘岭"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "天水",
+          "districts": [
+            {
+              "name": "秦州",
+              "resorts": [
+                "青鹃山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "平凉",
+          "districts": [
+            {
+              "name": "崆峒",
+              "resorts": [
+                "海寨沟"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "庆阳",
+          "districts": [
+            {
+              "name": "西峰",
+              "resorts": [
+                "陇东"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "嘉峪关",
+          "districts": [
+            {
+              "name": "嘉峪关",
+              "resorts": [
+                "悬壁长城"
+              ]
+            }
+          ]
         }
       ]
     },
     {
       "name": "新疆",
       "cities": [
-        {
-          "name": "乌鲁木齐",
-          "districts": [
-            {
-              "name": "乌鲁木齐县",
-              "resorts": [
-                "丝绸之路",
-                "白云"
-              ]
-            }
-          ]
-        },
         {
           "name": "阿勒泰",
           "districts": [
@@ -376,12 +1216,113 @@
               "resorts": [
                 "禾木"
               ]
+            },
+            {
+              "name": "阿勒泰",
+              "resorts": [
+                "将军山"
+              ]
+            },
+            {
+              "name": "青河",
+              "resorts": [
+                "青格里狼山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "乌鲁木齐",
+          "districts": [
+            {
+              "name": "乌鲁木齐县",
+              "resorts": [
+                "丝绸之路",
+                "白云",
+                "阳光",
+                "银峰",
+                "蓝天"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "昌吉",
+          "districts": [
+            {
+              "name": "阜康",
+              "resorts": [
+                "天山天池"
+              ]
             }
           ]
         },
         {
           "name": "伊犁",
-          "districts": []
+          "districts": [
+            {
+              "name": "新源",
+              "resorts": [
+                "那拉提"
+              ]
+            },
+            {
+              "name": "霍城",
+              "resorts": [
+                "福寿山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "阿克苏",
+          "districts": [
+            {
+              "name": "温宿",
+              "resorts": [
+                "天山托峰"
+              ]
+            },
+            {
+              "name": "阿克苏",
+              "resorts": [
+                "西湖"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "哈密",
+          "districts": [
+            {
+              "name": "伊州",
+              "resorts": [
+                "豫哈松树塘"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "喀什",
+          "districts": [
+            {
+              "name": "泽普",
+              "resorts": [
+                "金湖杨"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "塔城",
+          "districts": [
+            {
+              "name": "额敏",
+              "resorts": [
+                "也迷里"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -396,6 +1337,12 @@
               "resorts": [
                 "西岭雪山"
               ]
+            },
+            {
+              "name": "都江堰",
+              "resorts": [
+                "热雪奇迹（室内）"
+              ]
             }
           ]
         },
@@ -403,22 +1350,58 @@
           "name": "阿坝",
           "districts": [
             {
-              "name": "理县",
+              "name": "茂县",
               "resorts": [
                 "太子岭"
               ]
             },
             {
-              "name": "茂县",
+              "name": "理县",
               "resorts": [
-                "九鼎山"
+                "鹧鸪山",
+                "毕棚沟"
+              ]
+            },
+            {
+              "name": "汶川",
+              "resorts": [
+                "羌人谷"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "广元",
+          "districts": [
+            {
+              "name": "朝天",
+              "resorts": [
+                "曾家山"
               ]
             }
           ]
         },
         {
           "name": "雅安",
-          "districts": []
+          "districts": [
+            {
+              "name": "石棉",
+              "resorts": [
+                "王岗坪"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "乐山",
+          "districts": [
+            {
+              "name": "峨眉山",
+              "resorts": [
+                "峨眉山"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -433,16 +1416,36 @@
               "resorts": [
                 "轿子雪山"
               ]
+            },
+            {
+              "name": "西山",
+              "resorts": [
+                "热雪奇迹（室内）"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "曲靖",
+          "districts": [
+            {
+              "name": "会泽",
+              "resorts": [
+                "大海草山"
+              ]
             }
           ]
         },
         {
           "name": "迪庆",
-          "districts": []
-        },
-        {
-          "name": "丽江",
-          "districts": []
+          "districts": [
+            {
+              "name": "香格里拉",
+              "resorts": [
+                "七星雪"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -451,11 +1454,14 @@
       "cities": [
         {
           "name": "拉萨",
-          "districts": []
-        },
-        {
-          "name": "林芝",
-          "districts": []
+          "districts": [
+            {
+              "name": "墨竹工卡",
+              "resorts": [
+                "日多"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -464,11 +1470,32 @@
       "cities": [
         {
           "name": "西宁",
-          "districts": []
+          "districts": [
+            {
+              "name": "湟中",
+              "resorts": [
+                "甘河"
+              ]
+            },
+            {
+              "name": "大通",
+              "resorts": [
+                "鹞子沟",
+                "康乐"
+              ]
+            }
+          ]
         },
         {
           "name": "海东",
-          "districts": []
+          "districts": [
+            {
+              "name": "乐都",
+              "resorts": [
+                "瞿昙"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -477,11 +1504,48 @@
       "cities": [
         {
           "name": "银川",
-          "districts": []
+          "districts": [
+            {
+              "name": "金凤",
+              "resorts": [
+                "阅海"
+              ]
+            },
+            {
+              "name": "兴庆",
+              "resorts": [
+                "鸣翠湖"
+              ]
+            },
+            {
+              "name": "西夏",
+              "resorts": [
+                "西夏风情园"
+              ]
+            }
+          ]
         },
         {
           "name": "固原",
-          "districts": []
+          "districts": [
+            {
+              "name": "泾源",
+              "resorts": [
+                "雅豪"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "石嘴山",
+          "districts": [
+            {
+              "name": "大武口",
+              "resorts": [
+                "奇石山"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -489,16 +1553,90 @@
       "name": "河南",
       "cities": [
         {
-          "name": "郑州",
-          "districts": []
+          "name": "洛阳",
+          "districts": [
+            {
+              "name": "栾川",
+              "resorts": [
+                "伏牛山"
+              ]
+            },
+            {
+              "name": "伊川",
+              "resorts": [
+                "伊龙"
+              ]
+            }
+          ]
         },
         {
-          "name": "洛阳",
-          "districts": []
+          "name": "郑州",
+          "districts": [
+            {
+              "name": "巩义",
+              "resorts": [
+                "嵩顶"
+              ]
+            },
+            {
+              "name": "登封",
+              "resorts": [
+                "嵩山"
+              ]
+            },
+            {
+              "name": "新郑",
+              "resorts": [
+                "龙泉"
+              ]
+            },
+            {
+              "name": "荥阳",
+              "resorts": [
+                "豫龙"
+              ]
+            },
+            {
+              "name": "新密",
+              "resorts": [
+                "伏羲山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "平顶山",
+          "districts": [
+            {
+              "name": "鲁山",
+              "resorts": [
+                "天龙池",
+                "尧山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "南阳",
+          "districts": [
+            {
+              "name": "西峡",
+              "resorts": [
+                "老界岭"
+              ]
+            }
+          ]
         },
         {
           "name": "新乡",
-          "districts": []
+          "districts": [
+            {
+              "name": "辉县",
+              "resorts": [
+                "五龙山"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -506,12 +1644,107 @@
       "name": "湖北",
       "cities": [
         {
-          "name": "武汉",
-          "districts": []
+          "name": "神农架",
+          "districts": [
+            {
+              "name": "神农架",
+              "resorts": [
+                "神农架",
+                "中和"
+              ]
+            }
+          ]
         },
         {
-          "name": "神农架",
-          "districts": []
+          "name": "武汉",
+          "districts": [
+            {
+              "name": "黄陂",
+              "resorts": [
+                "热雪奇迹（室内）"
+              ]
+            },
+            {
+              "name": "汉阳",
+              "resorts": [
+                "武汉冰雪中心（室内）"
+              ]
+            },
+            {
+              "name": "武昌",
+              "resorts": [
+                "WS热雪奇迹（室内）"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "宜昌",
+          "districts": [
+            {
+              "name": "兴山",
+              "resorts": [
+                "昭君"
+              ]
+            },
+            {
+              "name": "五峰",
+              "resorts": [
+                "五峰"
+              ]
+            },
+            {
+              "name": "夷陵",
+              "resorts": [
+                "百里荒"
+              ]
+            },
+            {
+              "name": "秭归",
+              "resorts": [
+                "屈原故里"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "恩施",
+          "districts": [
+            {
+              "name": "巴东",
+              "resorts": [
+                "绿葱坡"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "咸宁",
+          "districts": [
+            {
+              "name": "通山",
+              "resorts": [
+                "九宫山"
+              ]
+            },
+            {
+              "name": "咸安",
+              "resorts": [
+                "香城（室内）"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "黄冈",
+          "districts": [
+            {
+              "name": "英山",
+              "resorts": [
+                "桃花冲"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -520,11 +1753,65 @@
       "cities": [
         {
           "name": "长沙",
-          "districts": []
+          "districts": [
+            {
+              "name": "岳麓",
+              "resorts": [
+                "湘江冰雪世界（室内）"
+              ]
+            },
+            {
+              "name": "天心",
+              "resorts": [
+                "三只熊（室内）"
+              ]
+            },
+            {
+              "name": "浏阳",
+              "resorts": [
+                "大围山"
+              ]
+            }
+          ]
         },
         {
           "name": "张家界",
-          "districts": []
+          "districts": [
+            {
+              "name": "慈利",
+              "resorts": [
+                "张家界冰雪世界（室内）"
+              ]
+            },
+            {
+              "name": "永定",
+              "resorts": [
+                "七星山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "岳阳",
+          "districts": [
+            {
+              "name": "云溪",
+              "resorts": [
+                "星光雪域（室内）"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "娄底",
+          "districts": [
+            {
+              "name": "新化",
+              "resorts": [
+                "紫鹊界"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -532,12 +1819,49 @@
       "name": "安徽",
       "cities": [
         {
-          "name": "合肥",
-          "districts": []
+          "name": "安庆",
+          "districts": [
+            {
+              "name": "岳西",
+              "resorts": [
+                "大别山国际"
+              ]
+            },
+            {
+              "name": "潜山",
+              "resorts": [
+                "天柱山"
+              ]
+            }
+          ]
         },
         {
-          "name": "黄山",
-          "districts": []
+          "name": "六安",
+          "districts": [
+            {
+              "name": "金寨",
+              "resorts": [
+                "莲花山"
+              ]
+            },
+            {
+              "name": "霍山",
+              "resorts": [
+                "大别山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "马鞍山",
+          "districts": [
+            {
+              "name": "和县",
+              "resorts": [
+                "乔波（室内）"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -545,18 +1869,104 @@
       "name": "江苏",
       "cities": [
         {
-          "name": "南京",
-          "districts": []
+          "name": "徐州",
+          "districts": [
+            {
+              "name": "贾汪",
+              "resorts": [
+                "大景山",
+                "茱萸山",
+                "督公山"
+              ]
+            },
+            {
+              "name": "铜山",
+              "resorts": [
+                "园博园"
+              ]
+            }
+          ]
         },
         {
-          "name": "徐州",
-          "districts": []
+          "name": "无锡",
+          "districts": [
+            {
+              "name": "滨湖",
+              "resorts": [
+                "热雪奇迹（室内）"
+              ]
+            },
+            {
+              "name": "宜兴",
+              "resorts": [
+                "宜兴竹海"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "苏州",
+          "districts": [
+            {
+              "name": "太仓",
+              "resorts": [
+                "阿尔卑斯（室内）"
+              ]
+            },
+            {
+              "name": "虎丘",
+              "resorts": [
+                "热雪奇迹（室内）"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "连云港",
+          "districts": [
+            {
+              "name": "赣榆",
+              "resorts": [
+                "妙木山"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "盐城",
+          "districts": [
+            {
+              "name": "阜宁",
+              "resorts": [
+                "金沙湖"
+              ]
+            }
+          ]
         }
       ]
     },
     {
       "name": "浙江",
       "cities": [
+        {
+          "name": "湖州",
+          "districts": [
+            {
+              "name": "安吉",
+              "resorts": [
+                "江南天池",
+                "云上草原",
+                "观音堂"
+              ]
+            },
+            {
+              "name": "长兴",
+              "resorts": [
+                "龙之梦（室内）"
+              ]
+            }
+          ]
+        },
         {
           "name": "杭州",
           "districts": [
@@ -565,20 +1975,61 @@
               "resorts": [
                 "大明山"
               ]
+            },
+            {
+              "name": "桐庐",
+              "resorts": [
+                "生仙里"
+              ]
+            },
+            {
+              "name": "临平",
+              "resorts": [
+                "雪极星（室内）"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "绍兴",
+          "districts": [
+            {
+              "name": "柯桥",
+              "resorts": [
+                "乔波（室内）"
+              ]
             }
           ]
         },
         {
           "name": "宁波",
-          "districts": []
-        },
-        {
-          "name": "湖州",
           "districts": [
             {
-              "name": "安吉",
+              "name": "奉化",
               "resorts": [
-                "江南天池"
+                "商量岗"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "金华",
+          "districts": [
+            {
+              "name": "磐安",
+              "resorts": [
+                "磐安"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "温州",
+          "districts": [
+            {
+              "name": "文成",
+              "resorts": [
+                "天鹅堡（室内）"
               ]
             }
           ]
@@ -589,12 +2040,28 @@
       "name": "江西",
       "cities": [
         {
-          "name": "南昌",
-          "districts": []
-        },
-        {
-          "name": "九江",
-          "districts": []
+          "name": "宜春",
+          "districts": [
+            {
+              "name": "铜鼓",
+              "resorts": [
+                "七星岭"
+              ]
+            },
+            {
+              "name": "靖安",
+              "resorts": [
+                "靖安国际",
+                "三爪仑四季（室内）"
+              ]
+            },
+            {
+              "name": "袁州",
+              "resorts": [
+                "明月山"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -602,12 +2069,15 @@
       "name": "福建",
       "cities": [
         {
-          "name": "福州",
-          "districts": []
-        },
-        {
-          "name": "南平",
-          "districts": []
+          "name": "厦门",
+          "districts": [
+            {
+              "name": "湖里",
+              "resorts": [
+                "雪亦世界（室内）"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -616,15 +2086,37 @@
       "cities": [
         {
           "name": "广州",
-          "districts": []
+          "districts": [
+            {
+              "name": "花都",
+              "resorts": [
+                "热雪奇迹（室内）"
+              ]
+            }
+          ]
         },
         {
           "name": "深圳",
-          "districts": []
-        },
-        {
-          "name": "韶关",
-          "districts": []
+          "districts": [
+            {
+              "name": "宝安",
+              "resorts": [
+                "热雪奇迹（室内）"
+              ]
+            },
+            {
+              "name": "龙华",
+              "resorts": [
+                "卡鲁（室内）"
+              ]
+            },
+            {
+              "name": "南山",
+              "resorts": [
+                "阿尔卑斯（室内）"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -632,27 +2124,43 @@
       "name": "广西",
       "cities": [
         {
-          "name": "南宁",
-          "districts": []
+          "name": "桂林",
+          "districts": [
+            {
+              "name": "全州",
+              "resorts": [
+                "天湖"
+              ]
+            }
+          ]
         },
         {
-          "name": "桂林",
-          "districts": []
+          "name": "南宁",
+          "districts": [
+            {
+              "name": "邕宁",
+              "resorts": [
+                "万达茂（室内）"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "梧州",
+          "districts": [
+            {
+              "name": "龙圩",
+              "resorts": [
+                "雪立方（室内）"
+              ]
+            }
+          ]
         }
       ]
     },
     {
       "name": "海南",
-      "cities": [
-        {
-          "name": "海口",
-          "districts": []
-        },
-        {
-          "name": "三亚",
-          "districts": []
-        }
-      ]
+      "cities": []
     },
     {
       "name": "重庆",
@@ -665,6 +2173,42 @@
               "resorts": [
                 "仙女山"
               ]
+            },
+            {
+              "name": "南川",
+              "resorts": [
+                "金佛山"
+              ]
+            },
+            {
+              "name": "丰都",
+              "resorts": [
+                "南天湖"
+              ]
+            },
+            {
+              "name": "石柱",
+              "resorts": [
+                "冷水"
+              ]
+            },
+            {
+              "name": "沙坪坝",
+              "resorts": [
+                "热雪奇迹（室内）"
+              ]
+            },
+            {
+              "name": "渝北",
+              "resorts": [
+                "际华园（室内）"
+              ]
+            },
+            {
+              "name": "巫溪",
+              "resorts": [
+                "红池坝"
+              ]
             }
           ]
         }
@@ -674,12 +2218,44 @@
       "name": "贵州",
       "cities": [
         {
-          "name": "贵阳",
-          "districts": []
+          "name": "六盘水",
+          "districts": [
+            {
+              "name": "水城",
+              "resorts": [
+                "玉舍",
+                "梅花山"
+              ]
+            },
+            {
+              "name": "盘州",
+              "resorts": [
+                "乌蒙"
+              ]
+            }
+          ]
         },
         {
-          "name": "六盘水",
-          "districts": []
+          "name": "贵阳",
+          "districts": [
+            {
+              "name": "花溪",
+              "resorts": [
+                "云顶"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "黔南",
+          "districts": [
+            {
+              "name": "荔波",
+              "resorts": [
+                "冰雪水世界（室内）"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -688,7 +2264,14 @@
       "cities": [
         {
           "name": "上海",
-          "districts": []
+          "districts": [
+            {
+              "name": "浦东",
+              "resorts": [
+                "耀雪（室内）"
+              ]
+            }
+          ]
         }
       ]
     }
