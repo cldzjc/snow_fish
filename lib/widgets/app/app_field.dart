@@ -319,9 +319,13 @@ class _AppPickerFieldState extends State<AppPickerField>
             borderRadius: BorderRadius.circular(AppRadius.md),
             onTap: widget.enabled ? widget.onTap : null,
             child: InputDecorator(
-              isEmpty: empty,
+              // 不能用 isEmpty: true：那会让 label 缩在框内当占位符，和下面
+              // 我们自己画的提示文字（"选择雪场"）叠在一起变成重影。
+              // 让 label 永远浮在边框上方，框内只放提示 / 选中的值。
+              isEmpty: false,
               decoration: InputDecoration(
                 labelText: widget.label,
+                floatingLabelBehavior: FloatingLabelBehavior.always,
                 labelStyle: labelStyle,
                 floatingLabelStyle: labelStyle,
                 border: border,

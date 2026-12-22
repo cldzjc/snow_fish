@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import 'geo_hot.dart';
+
 /// 省 / 市 / 区县 / 雪场 四级地区数据。
 ///
 /// 数据源是 `assets/data/geo.json`，格式见该文件；改完重新构建即可生效。
@@ -103,8 +105,66 @@ class GeoRepository {
       parsed.add(GeoProvince(name: name, cities: cities));
     }
     if (parsed.isEmpty) return;
-    provinces = List<GeoProvince>.unmodifiable(parsed);
+    provinces = List<GeoProvince>.unmodifiable(_sortByHot(parsed));
     version = (decoded['version'] as String?)?.trim() ?? '';
+  }
+
+  /// 按 [hotProvinces] / [hotCities] / [hotDistricts] / [hotResorts] 的名单排序，
+  /// 让所有选择器（常驻地区、圈子、约约约地点、雪场）都把最热门的地点放最前。
+  ///
+  /// 名单外的保持 geo.json 里的原始顺序，所以不写进名单的地方也不会乱。
+  static List<GeoProvince> _sortByHot(List<GeoProvince> input) {
+    final result = <GeoProvince>[];
+    for (final province in _orderByHot(
+      input,
+      (item) => hotProvinces.indexOf(item.name),
+    )) {
+      final cities = <GeoCity>[];
+      for (final city in _orderByHot(
+        province.cities,
+        (item) => hotCities.indexOf('${province.name}·${item.name}'),
+      )) {
+        final districts = <GeoDistrict>[];
+        for (final district in _orderByHot(
+          city.districts,
+          (item) =>
+              hotDistricts.indexOf('${province.name}·${city.name}·${item.name}'),
+        )) {
+          districts.add(
+            GeoDistrict(
+              name: district.name,
+              resorts: _orderByHot(
+                district.resorts,
+                (item) => hotResorts.indexOf(item),
+              ),
+            ),
+          );
+        }
+        cities.add(GeoCity(name: city.name, districts: districts));
+      }
+      result.add(GeoProvince(name: province.name, cities: cities));
+    }
+    return result;
+  }
+
+  /// 稳定排序：在名单里的按名单位置排前面，不在的（indexOf 返回 -1）按原顺序排后面。
+  static List<T> _orderByHot<T>(List<T> items, int Function(T item) rankOf) {
+    if (items.length < 2) return List<T>.of(items);
+    final indexed = <({int index, int rank, T item})>[];
+    for (var i = 0; i < items.length; i++) {
+      final item = items[i];
+      final hot = rankOf(item);
+      indexed.add((
+        index: i,
+        rank: hot < 0 ? hotProvinces.length + items.length : hot,
+        item: item,
+      ));
+    }
+    indexed.sort((a, b) {
+      final byRank = a.rank.compareTo(b.rank);
+      return byRank != 0 ? byRank : a.index.compareTo(b.index);
+    });
+    return indexed.map((entry) => entry.item).toList();
   }
 
   /// 省份名列表（活动筛选、旧数据兼容用）。

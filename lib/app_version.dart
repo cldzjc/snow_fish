@@ -3,7 +3,7 @@
 /// 每次发布到 Cloudflare 前手动递增：
 ///   1.0.1 → 1.0.2（修 bug）→ 1.1.0（加功能）→ 2.0.0（大改）
 /// 只允许追加，不要回退已发布过的编号。
-const String appVersion = '2.15.1';
+const String appVersion = '2.15.2';
 
 /// 本次版本包含的主要变更，便于对照线上是否为预期版本。
-const String appVersionNote = '全国雪场名单上线：31 省 232 个区县 289 个雪场（含室内），圈子热门排序，地区选择器四级联动';
+const String appVersionNote = '修复约约约发布页「选择雪场 / 选择开始时间」文字重叠；所有地区 / 雪场选择器按热度排序，热门在最前';
