@@ -3,7 +3,7 @@
 /// 每次发布到 Cloudflare 前手动递增：
 ///   1.0.1 → 1.0.2（修 bug）→ 1.1.0（加功能）→ 2.0.0（大改）
 /// 只允许追加，不要回退已发布过的编号。
-const String appVersion = '2.15.5';
+const String appVersion = '2.15.6';
 
 /// 本次版本包含的主要变更，便于对照线上是否为预期版本。
-const String appVersionNote = '帖子卡片只有头像和昵称跳作者主页，头部其余位置（时间、地点、空白）与正文一样进帖子详情';
+const String appVersionNote = '约约约活动卡片右下角展示活动开始日期（yyyy-MM-dd）';

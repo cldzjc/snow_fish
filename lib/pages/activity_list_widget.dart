@@ -9,6 +9,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_typography.dart';
 import '../utils/geo_format.dart';
+import '../utils/time_utils.dart';
 import '../widgets/app/activity_form_sheets.dart';
 import '../widgets/app/app_field.dart';
 import '../widgets/app/app_icons.dart';
@@ -219,7 +220,7 @@ class ActivityListWidgetState extends State<ActivityListWidget>
           );
         }
         final activity = _items[index - headerCount];
-        return _ActivityRow(
+        return ActivityRow(
           activity: activity,
           onTap: () => Navigator.push(
             context,
@@ -233,8 +234,9 @@ class ActivityListWidgetState extends State<ActivityListWidget>
   }
 }
 
-class _ActivityRow extends StatelessWidget {
-  const _ActivityRow({required this.activity, required this.onTap});
+/// 约约约列表里的一条活动。
+class ActivityRow extends StatelessWidget {
+  const ActivityRow({super.key, required this.activity, required this.onTap});
 
   final BaseEntity activity;
   final VoidCallback onTap;
@@ -245,6 +247,8 @@ class _ActivityRow extends StatelessWidget {
     final region = activity.extraData['region_id']?.toString().trim() ?? '';
     final resort = activity.extraData['resort_id']?.toString().trim() ?? '';
     final place = shortRegionLabel(region: region, resort: resort);
+    final start = EntityService.activityStartAt(activity);
+    final startLabel = start == null ? null : TimeUtils.formatDate(start);
 
     return Semantics(
       button: true,
@@ -284,9 +288,31 @@ class _ActivityRow extends StatelessWidget {
                   ),
                 ],
               ),
-              if (place.isNotEmpty) ...[
+              if (place.isNotEmpty || startLabel != null) ...[
                 const SizedBox(height: AppSpace.md),
-                Text(place, style: AppText.meta.copyWith(color: colors.muted)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: place.isEmpty
+                          ? const SizedBox.shrink()
+                          : Text(
+                              place,
+                              style: AppText.meta.copyWith(color: colors.muted),
+                            ),
+                    ),
+                    // 活动开始日期放右下角，扫一眼就知道是哪天的局。
+                    if (startLabel != null) ...[
+                      const SizedBox(width: AppSpace.sm),
+                      Text(
+                        startLabel,
+                        style: AppText.meta.copyWith(
+                          color: colors.ink,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ],
             ],
           ),
