@@ -12,7 +12,7 @@ import 'post_cache.dart';
 /// 后台媒体上传队列。
 ///
 /// 发布页 / 编辑资料页点完「发布」立刻退出，图片和视频都在这里继续传：
-/// 传完后触发服务端审核，再弹一条「上传完毕」。关掉标签页上传会中断，
+/// 传完后触发服务端审核，审核结果（需要人工复核时）再弹提示。关掉标签页上传会中断，
 /// 这是 Web 的固有约束，所以有文件在传时界面上会提示「不要关闭页面」。
 class UploadQueue {
   UploadQueue._();
@@ -88,9 +88,9 @@ class UploadQueue {
       if (failures > 0) {
         failed.value += failures;
         if (!explained) showGlobalToast('有 $failures 个文件上传失败');
-      } else {
-        showGlobalToast('上传完毕');
       }
+      // 上传成功不再单独弹「上传完毕」：首页的上传进度条消失就是结论，
+      // 下面紧接着的审核结果才是用户真正关心的。
       // 不管成功几个，都让服务端重新判一次：有图才会走图片审核。
       await _review(entityId);
     });

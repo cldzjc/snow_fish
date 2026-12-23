@@ -417,7 +417,15 @@ class _PublishPostPageState extends State<PublishPostPage> {
 
       final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context, true);
-      messenger.showSnackBar(const SnackBar(content: Text('发布完毕')));
+      // 只留一条提示：上传 / 审核进度都在别处（首页上传条、审核结果提示），
+      // 不在这里再弹「发布完毕 → 上传完毕 → 审核中」一串。
+      final uploading = _picked.isNotEmpty;
+      final stored = isNew ? '已发布' : '已保存';
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(uploading ? '$stored，媒体正在后台上传…' : stored),
+        ),
+      );
     } catch (e) {
       final message = e.toString();
       if (message.contains('network:')) {

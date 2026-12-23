@@ -276,23 +276,91 @@ async function moderateText(
   };
 }
 
+/// 图片审核要求图片能被阿里云内容安全从公网下载。
+///
+/// 实测内容安全（国内）下载不了香港 OSS：区域域名和 media.skneo.club 都返回
+/// 404 NOT_FOUND，传输加速域名在 Bucket 没开传输加速时返回 401。
+/// 所以默认走我们自己的 media-proxy 中转（Supabase 函数，公开可访问），
+/// 其它地址作为候选兜底，哪个能下载到就用哪个：
+///   1. media-proxy 中转（阿里云境内能访问）
+///   2. 原始地址（media.skneo.club，直连 OSS 香港）
+///   3. 传输加速域名（Bucket 开了传输加速时最快）
+///   4. 区域域名（oss-cn-hongkong 默认域名）
+function objectKeyOf(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const key = decodeURIComponent(parsed.pathname.replace(/^\/+/, ""));
+    return key.startsWith("snowfish/") && !key.includes("..") ? key : null;
+  } catch {
+    return null;
+  }
+}
+
+function imageUrlCandidates(url: string): string[] {
+  const bucket = Deno.env.get("OSS_BUCKET") ?? "snow-fish-media";
+  const customBase = (Deno.env.get("MEDIA_PUBLIC_BASE") ?? "").replace(/\/+$/, "");
+  const candidates: string[] = [];
+  const push = (value: string) => {
+    if (value && !candidates.includes(value)) candidates.push(value);
+  };
+  const supabaseUrl = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
+  const key = objectKeyOf(url);
+  if (supabaseUrl && key) {
+    push(
+      `${supabaseUrl}/functions/v1/media-proxy?key=${encodeURIComponent(key)}`,
+    );
+  }
+  push(url);
+  if (Deno.env.get("GREEN_IMAGE_NO_ACCELERATE") !== "1") {
+    push(toAccelerateHost(url));
+  }
+  if (customBase && url.startsWith(`${customBase}/`)) {
+    push(
+      url.replace(
+        customBase,
+        `https://${bucket}.oss-cn-hongkong.aliyuncs.com`,
+      ),
+    );
+  }
+  push(
+    url.replace(
+      /^https?:\/\/media\.skneo\.club\//i,
+      `https://${bucket}.oss-cn-hongkong.aliyuncs.com/`,
+    ),
+  );
+  return candidates;
+}
+
 async function moderateImage(
   url: string,
 ): Promise<{ verdict: Verdict; label?: string; error?: string }> {
-  const result = await callGreen("ImageModeration", {
-    Service: IMAGE_SERVICE,
-    ServiceParameters: { imageUrl: toAccelerateHost(url) },
-  });
-  if (!result.ok) return { verdict: "review", error: result.error };
-  const data = result.data?.Data ?? {};
-  const results = Array.isArray(data.Result) ? data.Result : [];
-  return {
-    verdict: decide(
-      results.map((item: any) => String(item?.Label ?? "")),
-      data.RiskLevel,
-    ),
-    label: results[0]?.Label,
-  };
+  let lastError: string | undefined;
+  for (const candidate of imageUrlCandidates(url)) {
+    const result = await callGreen("ImageModeration", {
+      Service: IMAGE_SERVICE,
+      ServiceParameters: { imageUrl: candidate },
+    });
+    if (!result.ok) {
+      lastError = result.error;
+      console.error(
+        "[moderate-content] ImageModeration 失败:",
+        candidate,
+        result.error,
+      );
+      continue;
+    }
+    const data = result.data?.Data ?? {};
+    const results = Array.isArray(data.Result) ? data.Result : [];
+    console.log("[moderate-content] ImageModeration 成功:", candidate);
+    return {
+      verdict: decide(
+        results.map((item: any) => String(item?.Label ?? "")),
+        data.RiskLevel,
+      ),
+      label: results[0]?.Label,
+    };
+  }
+  return { verdict: "review", error: lastError ?? "ImageModeration failed" };
 }
 
 Deno.serve(async (req) => {
@@ -452,6 +520,20 @@ Deno.serve(async (req) => {
     status = "pending";
     reason = finalVerdict === "block" ? "机审疑似违规，等待人工复核" : "需要人工复核";
   }
+
+  // 每次审核落一条日志，出问题能直接从函数日志看到是哪张图 / 哪段文字没过。
+  console.log(
+    "[moderate-content] entity",
+    entityId,
+    "status=",
+    status,
+    "verdict=",
+    finalVerdict,
+    "reason=",
+    reason,
+    "errors=",
+    JSON.stringify(errors),
+  );
 
   await admin
     .from("entities")
