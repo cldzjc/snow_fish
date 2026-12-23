@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:snow_fish/models/media_model.dart';
@@ -10,6 +11,16 @@ MediaModel _video({Map<String, dynamic>? metadata}) => MediaModel(
   mediaType: 'video',
   createdAt: DateTime(2026),
   metadata: metadata,
+);
+
+MediaModel _image({int? width, int? height}) => MediaModel(
+  id: 'm2',
+  url: 'https://media.skneo.club/a/photo.jpg',
+  mediaType: 'image',
+  createdAt: DateTime(2026),
+  metadata: width == null || height == null
+      ? null
+      : {'width': width, 'height': height},
 );
 
 Widget _wrap(Widget child) => MaterialApp(
@@ -88,5 +99,54 @@ void main() {
     final size = tester.getSize(find.byType(AutoplayVideoPreview));
     expect(size.width, closeTo(400, 0.5));
     expect(size.height, closeTo(400 * 9 / 16, 0.5));
+  });
+
+  testWidgets('单张图片按真实比例完整展示，不裁成固定高度', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 400,
+          child: MediaStrip(
+            media: [_image(width: 728, height: 576)],
+            onOpenImage: (_, __) {},
+            onOpenVideo: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final size = tester.getSize(find.byType(CachedNetworkImage));
+    expect(size.width, closeTo(400, 0.5));
+    expect(size.height, closeTo(400 * 576 / 728, 0.5));
+  });
+
+  testWidgets('超长竖图按 9:16 限高，宽度跟着缩', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _wrap(
+        SizedBox(
+          width: 400,
+          child: MediaStrip(
+            media: [_image(width: 1000, height: 4000)],
+            onOpenImage: (_, __) {},
+            onOpenVideo: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final size = tester.getSize(find.byType(CachedNetworkImage));
+    // 800 * 0.68 = 544 是限高。
+    expect(size.height, closeTo(544, 0.5));
+    expect(size.width, closeTo(544 * 9 / 16, 0.5));
   });
 }

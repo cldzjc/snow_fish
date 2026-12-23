@@ -3,7 +3,7 @@
 /// 每次发布到 Cloudflare 前手动递增：
 ///   1.0.1 → 1.0.2（修 bug）→ 1.1.0（加功能）→ 2.0.0（大改）
 /// 只允许追加，不要回退已发布过的编号。
-const String appVersion = '2.15.3';
+const String appVersion = '2.15.4';
 
 /// 本次版本包含的主要变更，便于对照线上是否为预期版本。
-const String appVersionNote = '图片审核改走 media-proxy 中转，修复所有带图帖子都被判「需要人工复核」；发布提示精简为两条';
+const String appVersionNote = '首页单图按真实宽高比完整展示（Threads 风格）；iOS Safari 拦截系统边缘返回手势，改用应用内侧滑返回不再白屏重载；审核低风险内容直接放行';

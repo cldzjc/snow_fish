@@ -448,6 +448,18 @@ class MediaStrip extends StatelessWidget {
             ),
           );
         }
+        // 单张图片：按真实宽高比完整展示（Threads 的做法），不裁切。
+        if (media.length == 1 && media.first.mediaType != 'video') {
+          final screenHeight = MediaQuery.sizeOf(context).height;
+          final maxHeight = (screenHeight * 0.68).clamp(240.0, 620.0);
+          return _AdaptiveImageCard(
+            key: ValueKey<String>(media.first.url),
+            item: media.first,
+            maxWidth: constraints.maxWidth,
+            maxHeight: maxHeight,
+            onOpen: () => onOpenImage(imageUrls, 0),
+          );
+        }
         final multiple = media.length > 1;
         final itemWidth = multiple
             ? constraints.maxWidth * itemWidthFactor
@@ -638,6 +650,156 @@ class _AdaptiveVideoCardState extends State<_AdaptiveVideoCard> {
               fit: BoxFit.cover,
               onAspectRatio: _useVideoRatio,
               onOpen: widget.onOpen,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 单张图片的自适应卡片（参考 Threads）：按真实宽高比完整展示，不裁切；
+/// 竖图最高按 9:16 限高，整体居中。
+class _AdaptiveImageCard extends StatefulWidget {
+  const _AdaptiveImageCard({
+    super.key,
+    required this.item,
+    required this.maxWidth,
+    required this.maxHeight,
+    required this.onOpen,
+  });
+
+  final MediaModel item;
+  final double maxWidth;
+  final double maxHeight;
+  final VoidCallback onOpen;
+
+  @override
+  State<_AdaptiveImageCard> createState() => _AdaptiveImageCardState();
+}
+
+class _AdaptiveImageCardState extends State<_AdaptiveImageCard> {
+  /// 超长竖图的宽高比下限（9:16）：再长的截图就按这个比例裁切展示。
+  static const double _minRatio = 9 / 16;
+
+  /// 老数据没存宽高、图片还没解码出来时的兜底比例。
+  static const double _fallbackRatio = 4 / 3;
+
+  double? _ratio;
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+
+  @override
+  void initState() {
+    super.initState();
+    _ratio = _clampRatio(widget.item.aspectRatio);
+    if (_ratio == null) _probeSize();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AdaptiveImageCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.url != widget.item.url) {
+      _stopProbe();
+      _ratio = _clampRatio(widget.item.aspectRatio);
+      if (_ratio == null) _probeSize();
+    }
+  }
+
+  @override
+  void dispose() {
+    _stopProbe();
+    super.dispose();
+  }
+
+  static double? _clampRatio(double? value) {
+    if (value == null || value <= 0) return null;
+    return value < _minRatio ? _minRatio : value;
+  }
+
+  String get _thumbUrl => mediaThumb(
+    widget.item.url.trim(),
+    width: (widget.maxWidth * 2).round().clamp(320, 1600),
+    crop: false,
+  );
+
+  /// 没存宽高的老图片：加载一次缩略图，用真实像素尺寸反推宽高比。
+  void _probeSize() {
+    final url = _thumbUrl;
+    if (url.isEmpty) return;
+    final stream = CachedNetworkImageProvider(
+      url,
+    ).resolve(ImageConfiguration.empty);
+    final listener = ImageStreamListener(
+      (info, _) {
+        final width = info.image.width;
+        final height = info.image.height;
+        if (!mounted || width <= 0 || height <= 0) return;
+        _stopProbe();
+        _useRatio(width / height);
+      },
+      onError: (_, __) => _stopProbe(),
+    );
+    _stream = stream;
+    _listener = listener;
+    stream.addListener(listener);
+  }
+
+  void _stopProbe() {
+    final stream = _stream;
+    final listener = _listener;
+    if (stream != null && listener != null) stream.removeListener(listener);
+    _stream = null;
+    _listener = null;
+  }
+
+  void _useRatio(double ratio) {
+    final next = _clampRatio(ratio);
+    if (!mounted || next == null) return;
+    if (_ratio != null && (_ratio! - next).abs() < 0.01) return;
+    setState(() => _ratio = next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final ratio = _ratio ?? _fallbackRatio;
+    var width = widget.maxWidth;
+    var height = width / ratio;
+    if (height > widget.maxHeight) {
+      height = widget.maxHeight;
+      width = height * ratio;
+    }
+    final decodeWidth =
+        (width * MediaQuery.devicePixelRatioOf(context)).round().clamp(
+          160,
+          1600,
+        );
+    return Align(
+      alignment: Alignment.center,
+      child: Semantics(
+        button: true,
+        label: '查看图片',
+        child: GestureDetector(
+          onTap: widget.onOpen,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            child: SizedBox(
+              width: width,
+              height: height,
+              child: CachedNetworkImage(
+                imageUrl: _thumbUrl,
+                fit: BoxFit.cover,
+                memCacheWidth: decodeWidth,
+                fadeInDuration: const Duration(milliseconds: 150),
+                placeholder: (_, __) => ColoredBox(color: colors.soft),
+                errorWidget: (_, __, ___) => ColoredBox(
+                  color: colors.soft,
+                  child: Center(
+                    child: Icon(AppIcons.image, color: colors.muted, size: 24),
+                  ),
+                ),
+              ),
             ),
           ),
         ),

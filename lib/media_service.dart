@@ -141,19 +141,28 @@ class MediaService {
     }
 
     // 2. 压缩（图片重编码 / 视频浏览器端压成 720p）
+    // 压缩结果顺手带上宽高：存进 media.metadata，信息流按真实比例排版图片/视频。
+    int? metaWidth;
+    int? metaHeight;
     Uint8List bytes;
     if (mediaType == 'image' && file.bytes != null) {
-      bytes = await compute(_compressImageBytesIsolate, {
+      final result = await compute(_compressImageBytesIsolate, {
         'bytes': file.bytes!,
         'quality': quality,
         'maxWidth': maxWidth,
       });
+      bytes = result['bytes'] as Uint8List;
+      metaWidth = result['width'] as int?;
+      metaHeight = result['height'] as int?;
     } else if (mediaType == 'image' && file.path != null) {
-      bytes = await compute(_compressImageIsolate, {
+      final result = await compute(_compressImageIsolate, {
         'path': file.path!,
         'quality': quality,
         'maxWidth': maxWidth,
       });
+      bytes = result['bytes'] as Uint8List;
+      metaWidth = result['width'] as int?;
+      metaHeight = result['height'] as int?;
     } else {
       bytes = await _readFileBytes(file);
     }
@@ -167,8 +176,6 @@ class MediaService {
       effectiveMime = 'image/jpeg';
     }
 
-    int? videoWidth;
-    int? videoHeight;
     if (mediaType == 'video') {
       // 浏览器支持 WebCodecs 就压成 720p H.264 再传；不支持 / 失败 / 压完反而更大，
       // 一律静默上传原片。压缩后的字节整份替换原文件，OSS 里只会存在压缩版。
@@ -182,8 +189,8 @@ class MediaService {
           compressed.bytes.isNotEmpty &&
           (isQuickTime || compressed.bytes.length < bytes.length)) {
         bytes = compressed.bytes;
-        videoWidth = compressed.width;
-        videoHeight = compressed.height;
+        metaWidth = compressed.width;
+        metaHeight = compressed.height;
         effectiveMime = 'video/mp4';
         uploadName = '${p.basenameWithoutExtension(file.name)}.mp4';
       } else if (isQuickTime) {
@@ -228,9 +235,9 @@ class MediaService {
       'metadata': {
         'size_bytes': bytes.length,
         'content_type': effectiveMime,
-        if (videoWidth != null && videoHeight != null) ...{
-          'width': videoWidth,
-          'height': videoHeight,
+        if (metaWidth != null && metaHeight != null) ...{
+          'width': metaWidth,
+          'height': metaHeight,
         },
       },
       'created_at': DateTime.now().toUtc().toIso8601String(),
@@ -565,26 +572,36 @@ bool _looksLikeJpeg(Uint8List bytes) =>
     bytes[2] == 0xFF;
 
 // Top-level function for compute to compress images in a background isolate
-Uint8List _compressImageIsolate(Map<String, dynamic> args) {
+Map<String, dynamic> _compressImageIsolate(Map<String, dynamic> args) {
   final String path = args['path'] as String;
   final int quality = args['quality'] as int;
   final int maxWidth = args['maxWidth'] as int;
 
   final bytes = File(path).readAsBytesSync();
   final image = img.decodeImage(bytes);
-  if (image == null) return bytes;
-  final resized = img.copyResize(image, width: maxWidth);
-  return Uint8List.fromList(img.encodeJpg(resized, quality: quality));
+  if (image == null) return {'bytes': bytes};
+  final resized = image.width > maxWidth
+      ? img.copyResize(image, width: maxWidth)
+      : image;
+  return {
+    'bytes': Uint8List.fromList(img.encodeJpg(resized, quality: quality)),
+    'width': resized.width,
+    'height': resized.height,
+  };
 }
 
-Uint8List _compressImageBytesIsolate(Map<String, dynamic> args) {
+Map<String, dynamic> _compressImageBytesIsolate(Map<String, dynamic> args) {
   final bytes = args['bytes'] as Uint8List;
   final quality = args['quality'] as int;
   final maxWidth = args['maxWidth'] as int;
   final image = img.decodeImage(bytes);
-  if (image == null) return bytes;
+  if (image == null) return {'bytes': bytes};
   final resized = image.width > maxWidth
       ? img.copyResize(image, width: maxWidth)
       : image;
-  return Uint8List.fromList(img.encodeJpg(resized, quality: quality));
+  return {
+    'bytes': Uint8List.fromList(img.encodeJpg(resized, quality: quality)),
+    'width': resized.width,
+    'height': resized.height,
+  };
 }

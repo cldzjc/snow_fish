@@ -208,6 +208,11 @@ const REVIEW_LABEL_HINTS = ["abuse", "profanity", "harassment", "inappropriate"]
 
 function decide(labels: string[], riskLevel: string | undefined): Verdict {
   const lower = labels.map((item) => (item ?? "").toLowerCase());
+  const level = (riskLevel ?? "").toLowerCase();
+  // 阿里云官方建议：低风险内容日常应与「未检测到风险」一样处理，直接放行。
+  // 实测「疑似擦边低俗」(sexual_suggestive_rude) 常被标成低风险，之前按关键字
+  // 命中 sexual 判成 block，导致「这家店好吃吗」这种正常内容进人工审核。
+  if (level === "low" || level === "none") return "pass";
   if (lower.some((label) => SERIOUS_LABEL_HINTS.some((h) => label.includes(h)))) {
     return "block";
   }

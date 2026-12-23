@@ -46,6 +46,88 @@
   <title>skneo · sk社区</title>
   <link rel="manifest" href="manifest.json">
   <!--
+    iOS Safari 的「左边缘右滑返回」是浏览器自带的前进后退手势：滑一下就会
+    触发整页重载（Flutter Web 在 Safari 上的已知问题，表现为白屏很久，而且
+    恢复后页面状态全丢）。而 Flutter 自己在 iOS 上已经有 Cupertino 侧滑返回
+    手势（PageTransitionsTheme 默认就是 Cupertino，能跟着手指拖动并 pop 路由）。
+    这里做两件事：
+    1. CSS 关掉横向 overscroll（Safari 16+ / Chrome 都支持）；
+    2. iOS 上对「从左边缘起手、明显向右」的滑动在非 passive 的 touchmove 里
+       preventDefault —— 浏览器就不会把这次触摸当后退手势，触摸事件照常
+       交给 Flutter 的 Cupertino 侧滑手势，由它 pop 路由（不重载、有缓存）。
+  -->
+  <style>
+    html,
+    body {
+      overscroll-behavior-x: none;
+    }
+  </style>
+  <script>
+    (function () {
+      var ua = navigator.userAgent || '';
+      var isIOS =
+        /iPhone|iPad|iPod/i.test(ua) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (!isIOS) return;
+      var EDGE = 28;
+      var tracking = false;
+      var claimed = false;
+      var startX = 0;
+      var startY = 0;
+      function reset() {
+        tracking = false;
+        claimed = false;
+      }
+      document.addEventListener(
+        'touchstart',
+        function (e) {
+          if (e.touches.length !== 1) {
+            reset();
+            return;
+          }
+          var t = e.touches[0];
+          startX = t.clientX;
+          startY = t.clientY;
+          tracking = startX <= EDGE;
+          claimed = false;
+        },
+        { capture: true, passive: true }
+      );
+      document.addEventListener(
+        'touchmove',
+        function (e) {
+          if (!tracking) return;
+          if (e.touches.length !== 1) {
+            reset();
+            return;
+          }
+          var t = e.touches[0];
+          var dx = t.clientX - startX;
+          var dy = t.clientY - startY;
+          if (!claimed) {
+            // 以竖向滚动为主的手指不接管（用户在列表里竖向滑）。
+            if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+              reset();
+              return;
+            }
+            if (dx > 6 && dx > Math.abs(dy)) claimed = true;
+            else return;
+          }
+          if (claimed && e.cancelable) e.preventDefault();
+        },
+        { capture: true, passive: false }
+      );
+      document.addEventListener('touchend', reset, {
+        capture: true,
+        passive: true,
+      });
+      document.addEventListener('touchcancel', reset, {
+        capture: true,
+        passive: true,
+      });
+    })();
+  </script>
+  <!--
     信息流里的自动播放视频是 HTML <video> 平台视图，默认会吃掉点击事件，
     导致只能点到 Flutter 画的播放小图标才能进全屏。这里让视频元素不接收指针事件，
     点视频任意位置都能落到 Flutter 的 GestureDetector 上（我们没有用原生控件）。
