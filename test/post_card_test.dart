@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:snow_fish/models/base_entity.dart';
 import 'package:snow_fish/theme/app_theme.dart';
+import 'package:snow_fish/utils/time_utils.dart';
+import 'package:snow_fish/widgets/app/app_avatar.dart';
 import 'package:snow_fish/widgets/post_card.dart';
 
 BaseEntity _post({Map<String, dynamic> extraData = const {}}) {
@@ -73,6 +75,42 @@ void main() {
 
     expect(find.text('第一次去崇礼滑雪'), findsOneWidget);
     expect(find.text('需要准备什么？'), findsOneWidget);
+  });
+
+  testWidgets('点头像和昵称进作者主页，点头部其它位置进帖子详情', (tester) async {
+    var profile = 0;
+    var detail = 0;
+    final post = _post();
+    await tester.pumpWidget(
+      _wrap(
+        PostCard(
+          post: post,
+          authorName: 'zch',
+          region: '河北·张家口·崇礼区',
+          resort: '富龙滑雪场',
+          onOpenProfile: () => profile++,
+          onOpenDetail: () => detail++,
+        ),
+      ),
+    );
+
+    await tester.tap(find.byType(AppAvatar));
+    await tester.tap(find.text('zch'));
+    expect(profile, 2);
+    expect(detail, 0);
+
+    // 昵称右边的时间、地点以前也会跳主页，现在归帖子详情。
+    await tester.tap(find.text(TimeUtils.formatRelativeTime(post.createdAt)));
+    expect(detail, 1);
+    expect(profile, 2);
+
+    await tester.tap(find.textContaining('崇礼区·富龙'));
+    expect(detail, 2);
+    expect(profile, 2);
+
+    await tester.tap(find.text('需要准备什么？'));
+    expect(detail, 3);
+    expect(profile, 2);
   });
 
   testWidgets('待审核的帖子只打一个「审核中」标记', (tester) async {

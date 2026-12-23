@@ -186,10 +186,12 @@ class PostCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AppSpace.md),
+                // 只有头像和昵称进作者主页；头部其它地方（时间、地点、右侧空白）
+                // 和正文一样进帖子详情，避免整行空白都变成「跳主页」。
                 Expanded(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: onOpenProfile,
+                    onTap: onOpenDetail,
                     // 名称和时间一行、地点单独一行，和帖子详情页一致。
                     // 原来四样东西挤在同一行，手机上极易被截断。
                     child: Column(
@@ -201,12 +203,15 @@ class PostCard extends StatelessWidget {
                           children: [
                             if (displayName != null)
                               Flexible(
-                                child: Text(
-                                  displayName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppText.title.copyWith(
-                                    color: colors.ink,
+                                child: GestureDetector(
+                                  onTap: onOpenProfile,
+                                  child: Text(
+                                    displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppText.title.copyWith(
+                                      color: colors.ink,
+                                    ),
                                   ),
                                 ),
                               ),
