@@ -20,7 +20,7 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="description" content="skneo sk社区：记录雪上日常，也找到下一趟的同伴。">
-  <meta name="theme-color" content="#101010">
+  <meta name="theme-color" content="#ffffff">
 
   <!-- 分享预览（微信 / 社交平台读取这里） -->
   <meta property="og:site_name" content="skneo sk社区">
@@ -63,74 +63,96 @@
     }
   </style>
   <!--
-    静态开屏：Flutter 引擎（main.dart.js + canvaskit.wasm）下载和启动期间先画一个
-    品牌页，别再让人对着白屏以为网站挂了。全部内联、零额外请求。
-    引擎首次出帧（flutter-first-frame）后淡出移除；浏览器已有缓存的热启动直接跳过。
+    静态开屏：内容就是应用内开屏动画（assets/brand/splash.json）的第 0 帧，
+    由 tool/export_splash_frame.dart 导出成 web/splash-frame0.png（500×500 @2x）。
+    Flutter 引擎（main.dart.js + canvaskit.wasm）下载启动期间先显示这张静帧；
+    引擎第一帧画的就是同一个 Lottie 的第 0 帧（main() 里预先解析好了），
+    所以静帧 → 动画是连续衔接的，不会跳，也不会闪首页。
+    几何要和 SplashGate 完全一致：居中、边长 min(68% 内容宽, 420)，
+    内容宽上限 600（AppSize.pageMax）→ 68% * 600 = 408。
   -->
   <style>
     #skneo-splash {
       position: fixed;
       inset: 0;
       z-index: 2147483000;
-      display: none;
-      flex-direction: column;
+      display: flex;
       align-items: center;
       justify-content: center;
-      background: #101010;
-      color: #fff;
-      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC',
-        'Microsoft YaHei', sans-serif;
-      opacity: 0;
+      background: #ffffff;
+      opacity: 1;
       transition: opacity 0.22s ease;
       -webkit-tap-highlight-color: transparent;
-    }
-    #skneo-splash.is-visible {
-      display: flex;
-      opacity: 1;
     }
     #skneo-splash.is-leaving {
       opacity: 0;
     }
-    .skneo-splash-mark {
-      font-size: 27px;
-      font-weight: 600;
-      letter-spacing: 0.3em;
-      text-indent: 0.3em;
-      line-height: 1;
+    .skneo-splash-box {
+      position: relative;
+      width: min(68vw, 408px);
     }
-    .skneo-splash-sub {
-      margin-top: 12px;
-      font-size: 12px;
-      letter-spacing: 0.16em;
-      color: rgba(255, 255, 255, 0.52);
+    .skneo-splash-art {
+      display: block;
+      width: 100%;
+      height: auto;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
     }
-    .skneo-splash-spinner {
-      margin-top: 30px;
-      width: 20px;
-      height: 20px;
+    .skneo-splash-dots {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 76%;
+      display: flex;
+      justify-content: center;
+      gap: 7px;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    #skneo-splash.is-loading .skneo-splash-dots {
+      opacity: 1;
+    }
+    .skneo-splash-dots span {
+      width: 5px;
+      height: 5px;
       border-radius: 50%;
-      border: 1.5px solid rgba(255, 255, 255, 0.16);
-      border-top-color: rgba(255, 255, 255, 0.86);
-      animation: skneo-splash-spin 0.9s linear infinite;
+      background: #171717;
+      opacity: 0.2;
+      animation: skneo-splash-dot 1s ease-in-out infinite;
+    }
+    .skneo-splash-dots span:nth-child(2) {
+      animation-delay: 0.16s;
+    }
+    .skneo-splash-dots span:nth-child(3) {
+      animation-delay: 0.32s;
     }
     .skneo-splash-slow {
-      margin-top: 18px;
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -46px;
+      text-align: center;
       font-size: 11px;
       letter-spacing: 0.08em;
-      color: rgba(255, 255, 255, 0.4);
+      color: rgba(23, 23, 23, 0.42);
       opacity: 0;
       transition: opacity 0.4s ease;
     }
     #skneo-splash.is-slow .skneo-splash-slow {
       opacity: 1;
     }
-    @keyframes skneo-splash-spin {
-      to {
-        transform: rotate(360deg);
+    @keyframes skneo-splash-dot {
+      0%,
+      100% {
+        opacity: 0.2;
+      }
+      40% {
+        opacity: 0.9;
       }
     }
     @media (prefers-reduced-motion: reduce) {
-      .skneo-splash-spinner {
+      .skneo-splash-dots span {
         animation-duration: 2.4s;
       }
     }
@@ -284,81 +306,49 @@
 </head>
 <body>
   <div id="skneo-splash" aria-hidden="true">
-    <div class="skneo-splash-mark">skneo</div>
-    <div class="skneo-splash-sub">sk 社区 · 记录雪上日常</div>
-    <div class="skneo-splash-spinner"></div>
-    <div class="skneo-splash-slow">网络较慢，正在努力加载…</div>
+    <div class="skneo-splash-box">
+      <img
+        class="skneo-splash-art"
+        src="/splash-frame0.png"
+        width="500"
+        height="500"
+        alt="skneo"
+        fetchpriority="high"
+      />
+      <div class="skneo-splash-dots">
+        <span></span><span></span><span></span>
+      </div>
+      <div class="skneo-splash-slow">网络较慢，正在努力加载…</div>
+    </div>
   </div>
   <script>
     (function () {
       var splash = document.getElementById('skneo-splash');
       if (!splash) return;
-      var shown = false;
-      var finished = false;
-      var decided = false;
-      var slowTimer = null;
-      var warmTimer = null;
-
-      function show() {
-        if (shown || finished) return;
-        shown = true;
-        splash.className += ' is-visible';
-        slowTimer = setTimeout(function () {
-          if (!finished) splash.className += ' is-slow';
-        }, 8000);
-      }
-
-      function coldStart() {
-        if (decided) return;
-        decided = true;
-        show();
-      }
+      var hidden = false;
 
       function hide() {
-        if (finished) return;
-        finished = true;
-        if (warmTimer) clearTimeout(warmTimer);
-        if (slowTimer) clearTimeout(slowTimer);
-        if (!shown) return;
+        if (hidden) return;
+        hidden = true;
         splash.className += ' is-leaving';
         setTimeout(function () {
-          if (splash && splash.parentNode) splash.parentNode.removeChild(splash);
+          if (splash && splash.parentNode) {
+            splash.parentNode.removeChild(splash);
+          }
         }, 260);
       }
 
-      // Flutter 引擎画出第一帧后由引擎派发这个事件。
+      // Flutter 引擎画出第一帧后派发；那一帧就是 Lottie 动画的第 0 帧，
+      // 和上面这张静帧是同一张图，所以这里的淡出是无缝的。
       window.addEventListener('flutter-first-frame', hide);
 
-      // 热启动（浏览器里已经缓存了引擎的 canvaskit.wasm）就不显示开屏，
-      // 否则开屏只闪一下，像卡了一下。用 only-if-cached 静默探测本地缓存，
-      // 不走网络；探测失败（冷启动 / 浏览器不支持）就按冷启动处理。
-      try {
-        fetch('/canvaskit/canvaskit.wasm', {
-          cache: 'only-if-cached',
-          mode: 'same-origin',
-          credentials: 'same-origin',
-        })
-          .then(function (response) {
-            if (response && response.body && response.body.cancel) {
-              response.body.cancel().catch(function () {});
-            }
-            if (decided) return;
-            decided = true;
-            if (response && response.ok) {
-              // 有缓存：给 1.5s 让应用自己出首帧，真的慢再补开屏。
-              warmTimer = setTimeout(show, 1500);
-            } else {
-              show();
-            }
-          })
-          .catch(function () {
-            coldStart();
-          });
-      } catch (e) {
-        coldStart();
-      }
-      // 极端情况下探测被挂住：350ms 后直接当冷启动，别一直白屏。
-      setTimeout(coldStart, 350);
+      // 600ms 后还没进应用才出现「加载中」小点；8 秒后提示网络较慢。
+      setTimeout(function () {
+        if (!hidden) splash.className += ' is-loading';
+      }, 600);
+      setTimeout(function () {
+        if (!hidden) splash.className += ' is-slow';
+      }, 8000);
     })();
   </script>
   <!--

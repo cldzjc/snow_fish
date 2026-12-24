@@ -3,7 +3,7 @@
 /// 每次发布到 Cloudflare 前手动递增：
 ///   1.0.1 → 1.0.2（修 bug）→ 1.1.0（加功能）→ 2.0.0（大改）
 /// 只允许追加，不要回退已发布过的编号。
-const String appVersion = '2.15.7';
+const String appVersion = '2.15.8';
 
 /// 本次版本包含的主要变更，便于对照线上是否为预期版本。
-const String appVersionNote = '首次打开加静态开屏（纯文字 + 转圈，引擎出帧后淡出；浏览器已有缓存的热启动自动跳过，不闪屏）';
+const String appVersionNote = '静态开屏改成应用内开屏动画的第 0 帧（白底黑 logo + 延迟出现的加载点），开屏动画在 runApp 前预加载，静帧与动画无缝衔接';

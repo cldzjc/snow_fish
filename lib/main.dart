@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:lottie/lottie.dart';
 import 'supabase_client.dart';
 import 'config.dart';
 import 'constants/geo.dart';
@@ -47,14 +48,23 @@ Future<void> main() async {
   // 全站关停开关：启动时读一次，之后每 30 秒确认一次。
   ShutdownService.start();
 
-  runApp(MyApp(initialPostKey: sharedPostKey));
+  // 开屏动画在 runApp 之前解析好，SplashGate 第一帧就能直接画它，
+  // 和网页的静态开屏（同一帧）无缝衔接。
+  final splashComposition = await SplashGate.loadComposition();
+
+  runApp(
+    MyApp(initialPostKey: sharedPostKey, splashComposition: splashComposition),
+  );
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key, this.initialPostKey});
+  const MyApp({super.key, this.initialPostKey, this.splashComposition});
 
   /// 分享链接里的帖子短码或完整 uuid。
   final String? initialPostKey;
+
+  /// 预加载好的开屏动画（Lottie）；没有素材时为 null。
+  final LottieComposition? splashComposition;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -136,7 +146,10 @@ class _MyAppState extends State<MyApp> {
           if (closedMessage != null) {
             return ShutdownScreen(message: closedMessage);
           }
-          return const SplashGate(child: HomeTabs());
+          return SplashGate(
+            composition: widget.splashComposition,
+            child: const HomeTabs(),
+          );
         },
       ),
     );

@@ -14,6 +14,19 @@
 
 需要动效开屏时，再加一个 `splash.json`（Lottie）或 `splash.webp`（动态 WebP）。
 
+## `splash.json` 与网页静态开屏的关系（重要）
+
+`web/index.html` 里的静态开屏图 `web/splash-frame0.png` 是 **`splash.json` 的第 0 帧**（500×500 画布 @2x，白底），
+用来在 Flutter 引擎下载启动期间先顶住画面；引擎第一帧画的就是同一个 Lottie 动画，所以能无缝衔接。
+
+**改了 `splash.json` 之后必须重新导出这张图**，否则静帧和动画第一帧对不上，衔接会跳：
+
+```
+flutter test tool/export_splash_frame.dart
+```
+
+导出后确认 `web/splash-frame0.png` 有变化并一起提交。
+
 ## 注意事项
 
 - 请给 **PNG 或 WebP**。Flutter 默认不能直接渲染 SVG，用 SVG 需要额外引入 `flutter_svg`。
