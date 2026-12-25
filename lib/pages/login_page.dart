@@ -118,7 +118,12 @@ class _LoginPageState extends State<LoginPage> {
         type: OtpType.email,
       );
       if (response.session != null) {
-        await ProfileSyncService().ensureCurrentProfile();
+        // 资料补齐失败不影响登录结果。
+        try {
+          await ProfileSyncService().ensureCurrentProfile();
+        } catch (e) {
+          debugPrint('登录后补齐资料失败: $e');
+        }
       }
       if (mounted && response.session != null) {
         Navigator.of(context).popUntil((route) => route.isFirst);

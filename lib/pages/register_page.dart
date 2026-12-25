@@ -120,7 +120,13 @@ class _RegisterPageState extends State<RegisterPage> {
         type: OtpType.email,
       );
       if (response.session != null) {
-        await ProfileSyncService().ensureCurrentProfile();
+        // 资料补齐失败不影响注册结果：账号已经验证成功、会话已建立，
+        // 下次进主页时 ProfileSyncService 会再补一次。
+        try {
+          await ProfileSyncService().ensureCurrentProfile();
+        } catch (e) {
+          debugPrint('注册后补齐资料失败: $e');
+        }
       }
       if (mounted && response.session != null) {
         ScaffoldMessenger.of(
