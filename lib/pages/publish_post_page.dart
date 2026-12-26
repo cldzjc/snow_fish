@@ -8,11 +8,13 @@ import '../media_service.dart';
 import '../models/base_entity.dart';
 import '../models/circle.dart';
 import '../models/media_model.dart';
+import '../models/persona.dart';
 import '../services/contact_service.dart';
 import '../services/entity_service.dart';
 import '../services/circle_repository.dart';
 import '../services/moderation_service.dart';
 import '../services/my_profile_store.dart';
+import '../services/persona_service.dart';
 import '../services/post_cache.dart';
 import '../services/publish_draft_store.dart';
 import '../services/upload_queue.dart';
@@ -33,6 +35,7 @@ class PublishPostPage extends StatefulWidget {
     this.initialPost,
     this.initialEntityType,
     this.circle,
+    this.persona,
   });
 
   final BaseEntity? initialPost;
@@ -40,6 +43,9 @@ class PublishPostPage extends StatefulWidget {
 
   /// 发到哪个圈；null 表示发到 sk社区。
   final Circle? circle;
+
+  /// 管理员以水军人设身份发布时传入；普通用户发布为 null。
+  final Persona? persona;
 
   @override
   State<PublishPostPage> createState() => _PublishPostPageState();
@@ -95,7 +101,11 @@ class _PublishPostPageState extends State<PublishPostPage> {
     final post = widget.initialPost;
     _entityType = post?.entityType ?? widget.initialEntityType ?? 'post';
     _isActivity = _entityType != 'post';
-    _draftKey = post?.id ?? 'new:$_entityType';
+    _draftKey =
+        post?.id ??
+        (widget.persona != null
+            ? 'persona:${widget.persona!.userId}:$_entityType'
+            : 'new:$_entityType');
     _existingMedia = List<MediaModel>.from(post?.media ?? const []);
 
     if (post != null) {
@@ -119,10 +129,22 @@ class _PublishPostPageState extends State<PublishPostPage> {
         _maxController.text = draft['max_participants'] ?? '';
       }
     }
+    final persona = widget.persona;
+    if (persona != null) {
+      if (_region.isEmpty) _region = persona.residentRegion ?? '';
+      if (_resort.isEmpty) _resort = persona.residentResort ?? '';
+      _profile = {
+        'nickname': persona.nickname,
+        'avatar_url': persona.avatarUrl,
+        'resident_region': persona.residentRegion,
+        'resident_resort': persona.residentResort,
+      };
+    }
     _loadProfile();
   }
 
   Future<void> _loadProfile() async {
+    if (widget.persona != null) return;
     final fallback = _currentProfile;
     if (fallback != null && mounted) setState(() => _profile = fallback);
     final userId = Supabase.instance.client.auth.currentUser?.id;
@@ -261,7 +283,7 @@ class _PublishPostPageState extends State<PublishPostPage> {
 
   Future<void> _pickMedia() async {
     final result = await FilePicker.platform.pickFiles(
-      type: FileType.media,
+      type: widget.persona != null ? FileType.image : FileType.media,
       allowMultiple: true,
     );
     if (result == null || result.files.isEmpty) return;
@@ -318,15 +340,18 @@ class _PublishPostPageState extends State<PublishPostPage> {
       }
 
       // 发起活动必须留手机号，否则雪友同意了也联系不上你。
-      final phone = await ContactService().loadMine();
-      if (phone == null) {
-        if (!mounted) return;
-        final saved = await showPhoneSheet(
-          context,
-          title: '填写手机号',
-          hint: '发起活动需要手机号，方便雪友联系你。',
-        );
-        if (saved == null) return;
+      // 人设账号的联系手机号由管理员在「内容运营」里填写，这里不弹框。
+      if (widget.persona == null) {
+        final phone = await ContactService().loadMine();
+        if (phone == null) {
+          if (!mounted) return;
+          final saved = await showPhoneSheet(
+            context,
+            title: '填写手机号',
+            hint: '发起活动需要手机号，方便雪友联系你。',
+          );
+          if (saved == null) return;
+        }
       }
 
       final base = Map<String, dynamic>.from(
@@ -349,11 +374,20 @@ class _PublishPostPageState extends State<PublishPostPage> {
     } else {
       // 普通帖子也记下「发布时所在地点」：卡片右上角展示区县·雪场，
       // 后续圈子板块也按这个归属。老帖子没有这份数据时回退到作者常驻地区。
+      final persona = widget.persona;
       final profile = MyProfileStore.value;
-      final region =
-          (profile?['resident_region'] as String?)?.trim() ?? _region.trim();
-      final resort =
-          (profile?['resident_resort'] as String?)?.trim() ?? _resort.trim();
+      final regionRaw = persona != null
+          ? persona.residentRegion
+          : profile?['resident_region'] as String?;
+      final resortRaw = persona != null
+          ? persona.residentResort
+          : profile?['resident_resort'] as String?;
+      final region = (regionRaw?.trim().isNotEmpty == true)
+          ? regionRaw!.trim()
+          : _region.trim();
+      final resort = (resortRaw?.trim().isNotEmpty == true)
+          ? resortRaw!.trim()
+          : _resort.trim();
       final base = Map<String, dynamic>.from(
         widget.initialPost?.extraData ?? const <String, dynamic>{},
       );
@@ -373,6 +407,10 @@ class _PublishPostPageState extends State<PublishPostPage> {
     setState(() => _loading = true);
     try {
       final title = _titleController.text.trim();
+      if (widget.persona != null) {
+        await _publishAsPersona(title: title, extraData: extraData);
+        return;
+      }
       final hasVideoPicked = _picked.any(
         (file) => (lookupMimeType(file.name) ?? '').startsWith('video'),
       );
@@ -439,6 +477,47 @@ class _PublishPostPageState extends State<PublishPostPage> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// 管理员以水军人设身份发布：图片先由管理员上传到 OSS（不写 media 表），
+  /// 再交给 `admin_persona_publish` RPC 统一写入 entities + media（user_id 是人设）。
+  Future<void> _publishAsPersona({
+    required String title,
+    Map<String, dynamic>? extraData,
+  }) async {
+    final persona = widget.persona!;
+    final hasVideo = _picked.any(
+      (file) => (lookupMimeType(file.name) ?? '').startsWith('video/'),
+    );
+    if (hasVideo) {
+      _toast('人设账号发布暂只支持图片');
+      return;
+    }
+    if (_picked.length > 9) {
+      _toast('最多 9 张图片');
+      return;
+    }
+    final media = <Map<String, dynamic>>[];
+    for (final file in _picked) {
+      final uploaded = await _mediaService.uploadStandaloneImage(
+        file: file,
+        ownerType: 'files',
+      );
+      media.add(uploaded);
+    }
+    await PersonaService().publish(
+      personaUserId: persona.userId,
+      entityType: _entityType,
+      title: title,
+      content: _contentController.text.trim(),
+      extraData: extraData ?? const <String, dynamic>{},
+      circleId: _targetCircleId,
+      media: media,
+    );
+    _submitted = true;
+    PublishDraftStore.clear(_draftKey);
+    if (!mounted) return;
+    Navigator.pop(context, true);
   }
 
   Future<void> _removeExistingMedia(MediaModel media) async {

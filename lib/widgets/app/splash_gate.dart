@@ -13,7 +13,7 @@ import '../../theme/app_colors.dart';
 /// 动画播放的同时会预取首屏数据（首页 / 圈 / 约约约 / 作者头像），
 /// 动画结束时内容基本已经就位。
 ///
-/// 网页端的静态开屏（`web/index.html` + `web/splash-frame0.png`）就是这份
+/// 网页端的静态开屏（`web/index.html` 内联 SVG，由 tool/export_splash_svg.mjs 生成）就是这份
 /// 动画的第 0 帧：[loadComposition] 在 `runApp` 之前解析好传进来，第一帧
 /// 就直接画动画本身，和静态开屏无缝衔接，不会先闪一下首页。
 class SplashGate extends StatefulWidget {

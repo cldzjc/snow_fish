@@ -111,6 +111,80 @@ class MediaService {
     );
   }
 
+  /// 管理员专用：只把图片压缩后传到 OSS，返回 {url, object_key, metadata}。
+  ///
+  /// 水军人设的头像/背景/帖子配图都走这里：不写 media 表（帖子配图由
+  /// `admin_persona_publish` RPC 统一写入，user_id 是人设而不是管理员）。
+  Future<Map<String, dynamic>> uploadStandaloneImage({
+    required PlatformFile file,
+    String ownerType = 'files',
+    int maxWidth = 1080,
+    int quality = 80,
+    MediaUploadProgress? onProgress,
+  }) async {
+    final mimeType = lookupMimeType(file.name) ?? 'application/octet-stream';
+    if (!mimeType.startsWith('image/')) {
+      throw UnsupportedVideoException('人设账号发布暂只支持图片');
+    }
+    onProgress?.call('compressing', null);
+    final Map<String, dynamic> compressed;
+    if (file.bytes != null) {
+      compressed = await compute(_compressImageBytesIsolate, {
+        'bytes': file.bytes!,
+        'quality': quality,
+        'maxWidth': maxWidth,
+      });
+    } else if (file.path != null) {
+      compressed = await compute(_compressImageIsolate, {
+        'path': file.path!,
+        'quality': quality,
+        'maxWidth': maxWidth,
+      });
+    } else {
+      throw Exception('无法读取图片内容');
+    }
+    final bytes = compressed['bytes'] as Uint8List;
+    final width = compressed['width'] as int?;
+    final height = compressed['height'] as int?;
+    final effectiveMime = _looksLikeJpeg(bytes) ? 'image/jpeg' : mimeType;
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw StateError('请先登录');
+
+    final info = await getProfileUploadInfo(
+      ownerType: ownerType,
+      ownerId: uid,
+      filename: p.basename(file.name),
+      contentType: effectiveMime,
+    );
+    final uploadUrl = info['uploadUrl']?.toString() ?? '';
+    final publicUrl = info['publicUrl']?.toString() ?? '';
+    final objectKey = info['objectKey']?.toString() ?? '';
+    if (uploadUrl.isEmpty || publicUrl.isEmpty) {
+      throw Exception('获取上传地址失败');
+    }
+    await _putToOss(
+      uploadUrl,
+      bytes,
+      effectiveMime,
+      onProgress: (sent, total) {
+        onProgress?.call('uploading', total > 0 ? sent / total : null);
+      },
+    );
+    return {
+      'url': publicUrl,
+      'object_key': objectKey,
+      'media_type': 'image',
+      'metadata': {
+        'size_bytes': bytes.length,
+        'content_type': effectiveMime,
+        if (width != null && height != null) ...{
+          'width': width,
+          'height': height,
+        },
+      },
+    };
+  }
+
   /// 实际的文件上传逻辑
   Future<MediaModel> _uploadFileToEntity({
     required PlatformFile file,

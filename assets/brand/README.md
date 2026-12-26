@@ -16,16 +16,18 @@
 
 ## `splash.json` 与网页静态开屏的关系（重要）
 
-`web/index.html` 里的静态开屏图 `web/splash-frame0.png` 是 **`splash.json` 的第 0 帧**（500×500 画布 @2x，白底），
-用来在 Flutter 引擎下载启动期间先顶住画面；引擎第一帧画的就是同一个 Lottie 动画，所以能无缝衔接。
+`web/index.html` 里的静态开屏是 **`splash.json` 第 0 帧的内联 SVG**（由
+`tool/export_splash_svg.mjs` 生成，写在 `skneo-splash-svg:start/end` 标记之间），
+用来在 Flutter 引擎下载启动期间先顶住画面；引擎第一帧画的就是同一个 Lottie 动画，
+所以能无缝衔接。内联是为了不发独立请求，避免弱网下 logo 被大文件挤掉加载不出来。
 
-**改了 `splash.json` 之后必须重新导出这张图**，否则静帧和动画第一帧对不上，衔接会跳：
+**改了 `splash.json` 之后必须重新生成一次**，否则静帧和动画第一帧对不上，衔接会跳：
 
 ```
-flutter test tool/export_splash_frame.dart
+node tool/export_splash_svg.mjs
 ```
 
-导出后确认 `web/splash-frame0.png` 有变化并一起提交。
+执行后确认 `web/index.html` 里 `<svg class="skneo-splash-art">` 有变化并一起提交。
 
 ## 注意事项
 

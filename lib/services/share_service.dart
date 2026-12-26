@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -42,28 +43,34 @@ class ShareService {
     return title.isEmpty ? url : '$title\n$url';
   }
 
-  /// 优先调起系统分享面板；不可用时退回到「可复制文案」面板。
+  /// 分享入口。
+  ///
+  /// Web 上先弹我们自己的「标题 + 链接」面板：iOS 系统分享面板的预览只显示
+  /// 标题（subject），看不到链接，让人以为短链丢了；这里把链接明明白白摆出来，
+  /// 可一键复制，也可以再调起系统分享面板。原生端仍直接调起系统分享。
   ///
   /// 微信内置浏览器既不支持 Web Share API，剪贴板权限也常被限制，
-  /// 所以兜底面板里放的是可长按选中的文本。
+  /// 所以面板里放的是可长按选中的文本。
   static Future<void> shareEntity(
     BuildContext context,
     BaseEntity entity, {
     Rect? origin,
   }) async {
     final text = postText(entity);
-    try {
-      final result = await SharePlus.instance.share(
-        ShareParams(
+    if (kIsWeb) {
+      if (!context.mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => _ShareCopySheet(
           text: text,
-          subject: entity.title,
-          sharePositionOrigin: origin,
+          onSystemShare: () => _systemShare(text, entity.title, origin),
         ),
       );
-      if (result.status != ShareResultStatus.unavailable) return;
-    } catch (_) {
-      // 继续走兜底面板。
+      return;
     }
+    if (await _systemShare(text, entity.title, origin)) return;
     if (!context.mounted) return;
     await showModalBottomSheet<void>(
       context: context,
@@ -72,12 +79,28 @@ class ShareService {
       builder: (_) => _ShareCopySheet(text: text),
     );
   }
+
+  static Future<bool> _systemShare(
+    String text,
+    String title,
+    Rect? origin,
+  ) async {
+    try {
+      final result = await SharePlus.instance.share(
+        ShareParams(text: text, subject: title, sharePositionOrigin: origin),
+      );
+      return result.status != ShareResultStatus.unavailable;
+    } catch (_) {
+      return false;
+    }
+  }
 }
 
 class _ShareCopySheet extends StatefulWidget {
-  const _ShareCopySheet({required this.text});
+  const _ShareCopySheet({required this.text, this.onSystemShare});
 
   final String text;
+  final Future<bool> Function()? onSystemShare;
 
   @override
   State<_ShareCopySheet> createState() => _ShareCopySheetState();
@@ -93,6 +116,16 @@ class _ShareCopySheetState extends State<_ShareCopySheet> {
     } catch (_) {
       // 复制失败时依赖长按选中文字。
     }
+  }
+
+  Future<void> _systemShare() async {
+    final ok = await widget.onSystemShare?.call() ?? false;
+    if (!mounted || ok) return;
+    await _copy();
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('当前浏览器不支持系统分享，已为你复制文案')));
   }
 
   @override
@@ -124,7 +157,7 @@ class _ShareCopySheetState extends State<_ShareCopySheet> {
               ),
               const SizedBox(height: AppSpace.sm),
               Text(
-                '复制下面的两行文字，粘贴到群聊即可。',
+                '下面第一行是标题，第二行是帖子短链，复制后粘贴到群聊即可。',
                 style: AppText.bodySmall.copyWith(color: colors.muted),
               ),
               const SizedBox(height: AppSpace.lg),
@@ -151,13 +184,28 @@ class _ShareCopySheetState extends State<_ShareCopySheet> {
                   ),
                   const SizedBox(width: AppSpace.md),
                   Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('关闭'),
-                    ),
+                    child: widget.onSystemShare != null
+                        ? OutlinedButton(
+                            onPressed: _systemShare,
+                            child: const Text('系统分享'),
+                          )
+                        : OutlinedButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text('关闭'),
+                          ),
                   ),
                 ],
               ),
+              if (widget.onSystemShare != null) ...[
+                const SizedBox(height: AppSpace.sm),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('关闭'),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpace.md),
               Row(
                 children: [

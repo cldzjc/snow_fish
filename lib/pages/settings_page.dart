@@ -13,6 +13,7 @@ import '../widgets/app/app_dialog.dart';
 import '../widgets/app/app_icons.dart';
 import 'admin_banner_page.dart';
 import 'admin_center_page.dart';
+import 'admin_persona_page.dart';
 import 'admin_pin_page.dart';
 import 'admin_stats_page.dart';
 import 'legal_page.dart';
@@ -157,6 +158,13 @@ class _SettingsPageState extends State<SettingsPage> {
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const AdminPinPage()),
+              ),
+            ),
+            _Row(
+              label: '内容运营（水军）',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AdminPersonaPage()),
               ),
             ),
           ],
